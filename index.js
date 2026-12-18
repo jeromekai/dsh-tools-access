@@ -236,6 +236,9 @@ export function apply(ctx, rawConfig = {}) {
     const universe = new Set(offered.names);
     for (const toolName of offered.visible) universe.add(toolName);
     for (const toolName of registry.names()) universe.add(toolName);
+    // dsh-cua 的 program 工具 cua_run_code 执行时会调用同插件的 raw 工具 cua。
+    // raw 名不在 offered 中，但必须随 cua_run_code 一起进入门禁白名单，否则内层调用会被拒。
+    if (universe.has('cua_run_code')) universe.add('cua');
     return { offered: offered.visible, universe };
   }
 

@@ -13,12 +13,12 @@ function userMsg(text, id = 'u1') {
   return { id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] };
 }
 
-function makeHarness(id = 'browser-cua-agent') {
+function makeHarness(id = 'browser-cua-agent', toolList = TOOLS) {
   const handlers = new Map();
   const guards = [];
   const effects = [];
   let commandSpec = null;
-  const tools = [...TOOLS];
+  const tools = [...toolList];
   const ctx = {
     logger: { warn() {}, info() {}, debug() {} },
     get(name) {
@@ -185,5 +185,19 @@ test('重载边界：全新会话仍按入口默认 simple_qa，不放行 CUA', 
   const snap = snapshotOf(harness);
   assert.deepEqual(snap.capabilitySet, ['simple_qa']);
   assert.equal((await preExecute(harness, 'cua_run_code', 'cua-fresh')).kind, 'deny');
+  harness.unload();
+});
+
+test('CUA program：宿主只提供 cua_run_code 时，内层 cua 也必须进入门禁白名单', async () => {
+  const programOnly = TOOLS.filter((name) => name !== 'cua');
+  const harness = makeHarness('cua-program-agent', programOnly);
+  apply(harness.ctx, { llmFallback: false, audit: false });
+  harness.emit('agent/created', { agent: harness.agent });
+  await runTurn(harness, REPORT_MESSAGE, 1);
+  const snap = snapshotOf(harness);
+  assert.ok(snap.allowedTools.includes('cua_run_code'));
+  assert.ok(snap.allowedTools.includes('cua'), '内层 raw cua 必须随 cua_run_code 一起进入白名单');
+  const decision = await preExecute(harness, 'cua', 'cua-inner-1');
+  assert.notEqual(decision.kind, 'deny', 'cua_run_code 程序内调用 tools.cua 不得被 TOOL_NOT_ALLOWED 拦截');
   harness.unload();
 });

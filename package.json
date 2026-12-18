@@ -40,7 +40,7 @@
     "test": "node --test tests/*.test.js",
     "test:e2e": "node scripts/probes/e2e-auto.mjs",
     "test:mutate": "node scripts/probes/mutate-e2e.mjs",
-    "test:all": "node --test tests && node scripts/probes/e2e-auto.mjs && node scripts/probes/mutate-e2e.mjs",
+    "test:all": "node --test tests/*.test.js && node scripts/probes/e2e-auto.mjs && node scripts/probes/mutate-e2e.mjs",
     "live:baseline": "node scripts/probes/live-check.mjs baseline",
     "live:verify": "node scripts/probes/live-check.mjs verify",
     "prepublish:check": "node scripts/probes/prepublish-check.mjs",
