@@ -43,7 +43,8 @@
     "test:all": "node --test tests && node scripts/probes/e2e-auto.mjs && node scripts/probes/mutate-e2e.mjs",
     "live:baseline": "node scripts/probes/live-check.mjs baseline",
     "live:verify": "node scripts/probes/live-check.mjs verify",
-    "prepublish:check": "node scripts/probes/prepublish-check.mjs"
+    "prepublish:check": "node scripts/probes/prepublish-check.mjs",
+    "verify:reload": "node scripts/probes/verify-reload.mjs"
   },
   "files": [
     "index.js",
