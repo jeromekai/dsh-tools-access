@@ -44,14 +44,14 @@ DSH 市场里有 1000+ 个门禁/权限类插件，多数只做其中**一件**�
 
 ```json
 // profile 的 package.json
-"dependencies": { "@local/dsh-tools-access": "link:E:/path/to/dsh-tools-access" },
-"dsh": { "profile": { "bundles": [..., "@local/dsh-tools-access"] } }
+"dependencies": { "@kaijerome/dsh-tools-access": "link:E:/path/to/dsh-tools-access" },
+"dsh": { "profile": { "bundles": [..., "@kaijerome/dsh-tools-access"] } }
 ```
 
 **方式 2：npm**
 
 ```powershell
-pnpm add @yourscope/dsh-tools-access
+pnpm add @kaijerome/dsh-tools-access
 ```
 
 然后在 profile 的 `dsh.profile.bundles` 里加入该包名，重载 DSH。
@@ -64,7 +64,7 @@ pnpm add @yourscope/dsh-tools-access
 # cordis.patch.yml
 - insert:
     - id: tools-access
-      name: '@local/dsh-tools-access'
+      name: '@kaijerome/dsh-tools-access'
       config:
         defaultAction: deny       # 未命中规则的默认拒绝
         unknownTools: deny        # 未登记工具默认拒绝

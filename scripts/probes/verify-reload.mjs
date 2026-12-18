@@ -2,7 +2,7 @@
 /**
  * verify-reload.mjs —— 改包名后的重载验证（第 3 步）。
  *
- * 背景：把 `@local/dsh-tools-access` 改成 `@jeromek/dsh-tools-access` 时，
+ * 背景：把 `@local/dsh-tools-access` 改成 `@kaijerome/dsh-tools-access` 时，
  * profile 的 `dependencies` 与 `bundles` 必须同步改，否则重载后插件会静默消失。
  * 本脚本只做**只读检查**，不重启宿主、不改配置。
  *

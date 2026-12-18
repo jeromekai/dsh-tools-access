@@ -1,8 +1,8 @@
 # 发布清单（发布前逐项确认）
 
-> 目标：把 `@jeromek/dsh-tools-access` 发布到 npm + GitHub。
+> 目标：把 `@kaijerome/dsh-tools-access` 发布到 npm + GitHub。
 > 当前状态：**代码就绪**（35 文件 / 278 项测试 + 213 项 E2E + 实机链路 PASS）。
-> 剩余：GitHub 建仓、npm 登录发布、重载验证——**这三步需要你的账号与 GUI 操作**。
+> 进度：GitHub 已建仓并推送；本地包名与 profile 已切换到 `@kaijerome/dsh-tools-access`，重载验证通过；npm 发布待登录账号 `kaijerome` 的 2FA OTP。
 
 ---
 
@@ -59,7 +59,7 @@ npm login
 # 会要求：username / password / email / OTP（若开了 2FA）
 
 # 2. 确认登录
-npm whoami    # 应输出 jeromek
+npm whoami    # 应输出 kaijerome
 ```
 
 ### 2.2 发布前自检（必跑）
@@ -79,7 +79,7 @@ npm run prepublish:check
 npm pack --dry-run
 ```
 
-应看到约 28 个文件、474 KB。**确认包含**：`index.js`、`lib/`、`cordis.patch.yml`、`icon.svg`、`README.md`、`LICENSE`。
+应看到 26 个文件、包大小约 89.9 KB（解包约 293.9 KB）。**确认包含**：`index.js`、`lib/`、`cordis.patch.yml`、`icon.svg`、`README.md`、`LICENSE`。
 
 **不该包含**：`tests/`、`scripts/`、`docs/evidence/`、`.live-check-baseline.json`。
 
@@ -89,13 +89,13 @@ npm pack --dry-run
 npm publish --access public
 ```
 
-**为什么必须 `--access public`**：scoped 包（`@jeromek/...`）默认是私有的，不加这个参数会发布失败或变成私有包（私有包需要付费账号）。
+**为什么必须 `--access public`**：scoped 包（`@kaijerome/...`）默认是私有的，不加这个参数会发布失败或变成私有包（私有包需要付费账号）。
 
 ### 2.5 发布后验证
 
 ```powershell
-npm view @jeromek/dsh-tools-access
-npm view @jeromek/dsh-tools-access dist.tarball
+npm view @kaijerome/dsh-tools-access
+npm view @kaijerome/dsh-tools-access dist.tarball
 ```
 
 ---
@@ -104,9 +104,9 @@ npm view @jeromek/dsh-tools-access dist.tarball
 
 ### 3.1 为什么必须重载
 
-我把包名从 `@local/dsh-tools-access` 改成 `@jeromek/dsh-tools-access`，**profile 已同步改好**，但运行中的宿主仍持有旧配置。
+把包名从 `@local/dsh-tools-access` 经未发布的 `@jeromek/dsh-tools-access` 最终切换到 `@kaijerome/dsh-tools-access` 后，必须让 profile 的 `dependencies`、`bundles`、`pnpm-lock.yaml` 与 `node_modules` 链接指向同一个新包名，再让运行中的宿主重新加载配置。
 
-**不重载的后果**：插件继续用旧名运行；一旦宿主重新加载 profile，会找不到 `@local/...` 而静默失效。
+**不重载的后果**：插件可能继续用旧名运行，或在新旧包名不一致时无法解析 bundle；改完必须重载并验证。
 
 ### 3.2 重载
 
@@ -152,7 +152,7 @@ npm run live:verify
 scoped 包默认私有。加 `--access public`。
 
 ### Q2: npm publish 报 `403 Forbidden`
-包名已被占用，或 scope 不属于你。检查 `npm whoami` 是否为 `jeromek`。
+包名已被占用，或 scope 不属于你。检查 `npm whoami` 是否为 `kaijerome`（`@jeromek` scope 属于另一个账号，不能发布）。
 
 ### Q3: 重载后插件消失
 profile 的 `dependencies` 与 `bundles` 必须与 `package.json` 的 `name` 完全一致。跑 `npm run prepublish:check` 会指出不一致。
@@ -163,7 +163,7 @@ npm 不允许删除已发布版本（72 小时内可 `npm unpublish`，之后只
 
 ### Q5: 要不要同时发 GitHub 和 npm
 - **只发 GitHub**：用户 `pnpm add github:jeromekai/dsh-tools-access`，无需 npm 账号
-- **只发 npm**：用户 `pnpm add @jeromek/dsh-tools-access`
+- **只发 npm**：用户 `pnpm add @kaijerome/dsh-tools-access`
 - **都发**（推荐）：npm 是主渠道，GitHub 供审计和提 issue
 
 ---
