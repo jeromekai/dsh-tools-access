@@ -52,6 +52,66 @@ import {
 export const name = 'dsh-tools-access';
 export const inject = ['tools'];
 
+// 插件热重载会重新执行 apply()：旧闭包里的 states 随之丢失，正在进行的同一轮会被重置成
+// 入口默认 simple_qa（2026-12-19 实机：改 profile 触发重载后 cua_run_code/pwsh 被拒）。
+// 用进程内全局快照按 sessionId 保存会话语义状态（不写盘、不跨进程重启），重载后恢复；
+// 真正的 agent/disposed 仍清除快照，避免已结束会话被重新授予能力。
+const RELOAD_SNAPSHOT_SYMBOL = Symbol.for('dsh.tools-access.reload-snapshots.v1');
+const RELOAD_SNAPSHOT_LIMIT = 200;
+
+function reloadSnapshotStore() {
+  let store = globalThis[RELOAD_SNAPSHOT_SYMBOL];
+  if (!(store instanceof Map)) {
+    store = new Map();
+    try {
+      Object.defineProperty(globalThis, RELOAD_SNAPSHOT_SYMBOL, { value: store, configurable: true });
+    } catch {
+      globalThis[RELOAD_SNAPSHOT_SYMBOL] = store;
+    }
+  }
+  return store;
+}
+
+function rememberReloadSnapshot(state) {
+  try {
+    if (!state || !state.sessionId || state.sessionId === 'unknown') return;
+    const store = reloadSnapshotStore();
+    const existing = store.get(state.sessionId);
+    const snapshot = {
+      intentTags: normalizeTags(state.intentTags ?? []),
+      lastTurnTags: normalizeTags(state.lastTurnTags ?? []),
+      capabilitySet: normalizeTags(state.capabilitySet ?? []),
+      recentTurnTags: Array.isArray(state.recentTurnTags) ? state.recentTurnTags.map((tags) => normalizeTags(tags ?? [])) : [],
+      turn: state.turn ?? null,
+      step: state.step ?? null,
+      quota: state.quota ? { ...state.quota } : null,
+      sessionQuota: state.sessionQuota ? { ...state.sessionQuota } : null,
+      savedAt: Date.now(),
+    };
+    if (existing && existing.savedAt > snapshot.savedAt) return;
+    store.delete(state.sessionId);
+    store.set(state.sessionId, snapshot);
+    while (store.size > RELOAD_SNAPSHOT_LIMIT) store.delete(store.keys().next().value);
+  } catch { /* 快照只用于连续性，失败时退化为原有行为 */ }
+}
+
+function takeReloadSnapshot(sessionId) {
+  try {
+    const store = reloadSnapshotStore();
+    const snapshot = store.get(sessionId);
+    if (!snapshot) return null;
+    store.delete(sessionId);
+    if (!Array.isArray(snapshot.capabilitySet) || !Array.isArray(snapshot.intentTags)) return null;
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+function forgetReloadSnapshot(sessionId) {
+  try { reloadSnapshotStore().delete(sessionId); } catch { /* 忽略 */ }
+}
+
 export function apply(ctx, rawConfig = {}) {
   const config = normalizeConfig(rawConfig);
   const registry = createRegistry(config.registryOverrides);
@@ -238,7 +298,9 @@ export function apply(ctx, rawConfig = {}) {
     });
   }
 
-  function cleanupState(state) {
+  function cleanupState(state, { persist = true } = {}) {
+    // 先保存未释放状态；插件卸载/重应用时保留快照，agent/disposed 显式 persist:false 并清除。
+    if (!state.disposed && persist) rememberReloadSnapshot(state);
     state.disposed = true;
     cleanupRestriction(state);
     if (state.agent) {
@@ -386,49 +448,56 @@ export function apply(ctx, rawConfig = {}) {
     // ⑩ 入口档必须真正生效：默认能力集取自 `config.entry`（cli/web/api/cron），
     // 而不是写死 simple_qa；否则四档入口在行为上完全等价。
     const initialEntry = config.entry ?? 'cli';
-    const initialTags = normalizeTags(initialCapabilitySet(initialEntry));
-    const initialCapabilities = initialCapabilitySet(initialEntry);
+    const saved = takeReloadSnapshot(key);
+    const defaultTags = normalizeTags(initialCapabilitySet(initialEntry));
+    const defaultCapabilities = initialCapabilitySet(initialEntry);
+    const initialTags = saved && saved.intentTags.length > 0 ? normalizeTags(saved.intentTags) : defaultTags;
+    const initialCapabilities = saved && saved.capabilitySet.length > 0 ? normalizeTags(saved.capabilitySet) : defaultCapabilities;
+    const restoredEffective = saved ? effectiveForIntent(config, initialTags) : null;
     const initialContext = computeTurnContext({
       previousCapabilitySet: initialCapabilities,
-      tags: initialTags,
+      tags: normalizeTags([...initialTags, ...(restoredEffective?.capabilities ?? [])]),
       entry: initialEntry,
       registry,
-      policyConfig: config.policy,
+      policyConfig: restoredEffective?.policy ?? config.policy,
       available: [...collected.universe],
-      budget: config.budget,
-      approvalMode: config.approvalMode,
+      budget: restoredEffective?.budget ?? config.budget,
+      approvalMode: restoredEffective?.approvalMode ?? config.approvalMode,
+      scenario: restoredEffective?.scenario ?? null,
       messages: '',
     });
     state = {
       agent,
       sessionId: key,
-      turn: null,
-      step: null,
+      turn: saved?.turn ?? null,
+      step: saved?.step ?? null,
       intentTags: initialTags,
-      lastTurnTags: initialTags,
+      lastTurnTags: saved && saved.lastTurnTags.length > 0 ? normalizeTags(saved.lastTurnTags) : initialTags,
       entry: initialEntry,
       intentParsed: null,
       pendingSignals: {},
       signalStreaks: {},
       signalCountKey: null,
-      capabilitySet: initialCapabilities,
-      scenarioCapabilities: [],
+      capabilitySet: initialContext.capabilitySet,
+      scenarioCapabilities: Array.isArray(restoredEffective?.capabilities) ? [...restoredEffective.capabilities] : [],
       capabilityGrant: { upgraded: false, added: [], reason: null },
       context: initialContext,
       visibleReasons: initialContext.visibleReasons,
       lastProposal: null,
       lastDeny: null,
       ruleStats: createRuleStats(),
-      engine: 'default',
-      scenario: null,
-      approvalMode: config.approvalMode,
-      policyConfig: config.policy,
-      effectiveBudget: config.budget,
+      engine: saved ? 'restored' : 'default',
+      scenario: restoredEffective?.scenario ?? null,
+      approvalMode: initialContext.approvalMode,
+      policyConfig: restoredEffective?.policy ?? config.policy,
+      effectiveBudget: restoredEffective?.budget ?? config.budget,
       allowedTools: new Set(initialContext.allowedTools),
       offered: collected.offered,
       universe: collected.universe,
-      quota: createQuota(config.budget),
-      sessionQuota: config.sessionBudget ? createQuota(config.sessionBudget) : null,
+      quota: saved?.quota ? { ...createQuota(config.budget), ...saved.quota } : createQuota(config.budget),
+      sessionQuota: config.sessionBudget || saved?.sessionQuota
+        ? { ...createQuota(config.sessionBudget ?? saved.sessionQuota), ...(saved?.sessionQuota ?? {}) }
+        : null,
       turnText: '',
       pendingTexts: [],
       lastText: '',
@@ -443,7 +512,7 @@ export function apply(ctx, rawConfig = {}) {
       llmTurn: null,
       // ⑥ 跨轮标签历史：指代轮应继承"被指代的那一轮"，而不是紧邻的上一轮。
       // 只保留最近若干轮的标签，够用且不无限增长。
-      recentTurnTags: [],
+      recentTurnTags: saved && Array.isArray(saved.recentTurnTags) ? saved.recentTurnTags : [],
     };
     states.set(key, state);
 
@@ -452,11 +521,11 @@ export function apply(ctx, rawConfig = {}) {
       agent.ctx?.effect?.(() => () => cleanupState(state), 'tools-access: restrict');
     } catch { /* agent.ctx 可能不支持 effect */ }
 
-    applyRestriction(state, 'initial');
+    applyRestriction(state, saved ? 'restored' : 'initial');
     if (!options.silent) {
       auditEvent(state, 'intent', {
-        decision: 'initial',
-        intent_engine: 'default',
+        decision: saved ? 'restored' : 'initial',
+        intent_engine: saved ? 'restored' : 'default',
       });
     }
     return state;
@@ -558,8 +627,10 @@ export function apply(ctx, rawConfig = {}) {
 
   // agent/disposed：释放该 Agent 的 restrict 与状态。
   ctx.on('agent/disposed', ({ agent }) => {
-    const state = states.get(stateKey(agent));
-    if (state) cleanupState(state);
+    const key = stateKey(agent);
+    const state = states.get(key);
+    if (state) cleanupState(state, { persist: false });
+    forgetReloadSnapshot(key);
   }, { global: true });
 
   // agent/status：记录 running/idle 以便 inserted 判断是否为同一轮中的补充消息。

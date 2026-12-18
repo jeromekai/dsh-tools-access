@@ -1305,3 +1305,10 @@ npm run live:verify     # 阶段 2：只读新增记录，判定三条
 
 **`e2e-auto.mjs` 证明的是"插件代码的判定符合矩阵预期"，`live-check.mjs` 证明的是"宿主真的加载并调用了插件"。** 两者都已通过。剩余未覆盖的只有"模型会选择调用哪个工具"——这是模型行为，插件对任意工具调用的判定已被 213 项断言覆盖。
 
+
+### 2026-12-19 发布 npm 时浏览器(CUA)被拦截 —— 根因与修复
+
+- 实机审计证据：seq 3921/3910 `cua_run_code` 因未登记（unknownTools: deny）被拒绝，即使 seq 3936 意图已是 coding,file_ops,dsh；seq 3920 用户承接语「你来操作这2步，我只给需要的」判 simple_qa；seq 3977/3982 改 profile 触发重载后同会话被重置为入口默认 simple_qa，pwsh/cua 再被拒。
+- 修复：`lib/intent.js` 新增 `browser` 意图（Chrome/浏览器操作类表述命中，单纯询问 Chrome 原理不命中），`isReferentialFollowUp` 识别「你来操作这2步/这步交给你」等承接语；`lib/registry.js` 以通配键 `cua*` 登记 CUA 工具（plugin=@deepseek-ai/dsh-cua，group=desktop，requiresIntent=[browser,coding,dsh,automation]，medium/medium，800 tokens），同时覆盖 raw `cua` 与 program `cua_run_code`，且不改变 `registry.names()` 既有 78 项计数。
+- 重载连续性：`index.js` 以进程内全局快照（Symbol.for，不写盘、上限 200 会话）在旧插件清理时保存会话 intentTags/capabilitySet/recentTurnTags/turn/quota，新插件 `ensureState` 按 sessionId 恢复；`agent/disposed` 仍清除快照。仅恢复会话内既有授权，不跨进程持久化，全新会话仍为 simple_qa。
+- 验证：新增 `tests/browser-cua.test.js` 6 项（意图、注册表、发布消息放行 cua_run_code、承接语继承、重载后保留能力、新会话默认拒绝）；全量 **36 文件 / 284 项通过**，E2E 自动断言 **213/213** 通过。已用备份还原 desktop `cordis.patch.yml` 的 TEMP-UNTIL-NPM-TOKEN 覆盖（发布已完成，内置 cua* 登记取代临时 override）。

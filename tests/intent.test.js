@@ -123,9 +123,9 @@ test('LLM 兜底失败时静默返回空标签', async () => {
   assert.match(String(result.error), /network down|LLM|分类|超时/);
 });
 
-test('规则健康度护栏表驱动：18 条规则正反例全部覆盖', () => {
-  assert.equal(INTENT_RULES.length, 18);
-  assert.equal(Object.keys(RULE_HEALTH_META).length, 18);
+test('规则健康度护栏表驱动：19 条规则正反例全部覆盖', () => {
+  assert.equal(INTENT_RULES.length, 19);
+  assert.equal(Object.keys(RULE_HEALTH_META).length, 19);
   const guarded = new Map();
   for (const rule of INTENT_RULES) {
     const meta = RULE_HEALTH_META[rule.tag];
