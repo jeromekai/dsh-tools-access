@@ -33,5 +33,5 @@ test('cordis patch 插入插件行', async () => {
   const patch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
   assert.match(patch, /- insert:/);
   assert.match(patch, /id:\s*tools-access/);
-  assert.match(patch, /name:\s*'@local\/dsh-tools-access'/);
+  assert.match(patch, /name:\s*'@jeromek\/dsh-tools-access'/);
 });

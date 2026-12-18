@@ -1,6 +1,6 @@
 - insert:
     - id: tools-access
-      name: '@local/dsh-tools-access'
+      name: '@jeromek/dsh-tools-access'
       config:
         defaultAction: deny
         unknownTools: deny

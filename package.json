@@ -1,9 +1,20 @@
 {
-  "name": "@local/dsh-tools-access",
+  "name": "@jeromek/dsh-tools-access",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
-  "description": "Intent-based tool access control, per-turn quota, and audit for DeepSeek Harness agents.",
+  "description": "Intent-based tool access control for DeepSeek Harness: per-turn tool allowlist, quota, high-risk approval and audit. Restrict + block + audit in one gate.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "tool-gate",
+    "tool-permission",
+    "intent-routing",
+    "quota",
+    "audit"
+  ],
+  "license": "MIT",
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json",
@@ -14,6 +25,14 @@
       "patch": "./cordis.patch.yml"
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JeromeK/dsh-tools-access.git"
+  },
+  "homepage": "https://github.com/JeromeK/dsh-tools-access#readme",
+  "bugs": {
+    "url": "https://github.com/JeromeK/dsh-tools-access/issues"
+  },
   "engines": {
     "dsh": "^0.3.0-rc.2"
   },
@@ -23,7 +42,8 @@
     "test:mutate": "node scripts/probes/mutate-e2e.mjs",
     "test:all": "node --test tests && node scripts/probes/e2e-auto.mjs && node scripts/probes/mutate-e2e.mjs",
     "live:baseline": "node scripts/probes/live-check.mjs baseline",
-    "live:verify": "node scripts/probes/live-check.mjs verify"
+    "live:verify": "node scripts/probes/live-check.mjs verify",
+    "prepublish:check": "node scripts/probes/prepublish-check.mjs"
   },
   "files": [
     "index.js",
@@ -37,6 +57,7 @@
     "docs/compat-matrix.md",
     "docs/operations.md",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ]
 }

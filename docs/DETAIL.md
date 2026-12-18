@@ -18,7 +18,7 @@
 ## 只读运维 API
 
 ```js
-import { dryRun, predictLlmFallback, statusSnapshot } from '@local/dsh-tools-access';
+import { dryRun, predictLlmFallback, statusSnapshot } from '@jeromek/dsh-tools-access';
 
 // 干跑：预测一轮的工具决策（纯函数，无副作用、不计费）
 const run = dryRun(config, text, {
@@ -43,7 +43,7 @@ const pred = predictLlmFallback(config, text);
 ```yaml
 - insert:
     - id: tools-access
-      name: '@local/dsh-tools-access'
+      name: '@jeromek/dsh-tools-access'
       config:
         defaultAction: deny
         unknownTools: deny

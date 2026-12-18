@@ -21,8 +21,8 @@ test('R9：自定义 compat.packages 不得让内置门禁名单失效（fail-op
   // 2026-12-16 复验发现：显式传 packages 原先会**完全替换**默认名单，
   // 于是只写一个自定义包名时，dsh-tool-gate 等真实门禁被静默漏检——
   // 这属于 fail-open：越自定义配置，越容易把真实冲突看成“无冲突”。
-  const cfg = normalizeCompatConfig({ mode: 'warn', packages: ['@local/dsh-tools-access'] });
-  assert.ok(cfg.packages.includes('@local/dsh-tools-access'), '自定义包名必须保留');
+  const cfg = normalizeCompatConfig({ mode: 'warn', packages: ['@jeromek/dsh-tools-access'] });
+  assert.ok(cfg.packages.includes('@jeromek/dsh-tools-access'), '自定义包名必须保留');
   for (const known of ['dsh-tool-gate', 'dsh-toolgate', 'dsh-tool-visibility', 'dsh-claw-gate', 'dsh-gov']) {
     assert.ok(cfg.packages.includes(known), '内置同类门禁不得因自定义 packages 而漏检：' + known);
   }
@@ -37,18 +37,18 @@ test('R9：自定义 compat.packages 不得让内置门禁名单失效（fail-op
 
   // 降级源下：自定义包与真实门禁同时存在时，两者都必须被检出
   const d = diagnoseCompatDetailed(
-    { profileContext: { startedBundles: ['dsh-tool-gate', '@local/dsh-tools-access'] } },
-    { mode: 'warn', packages: ['@local/dsh-tools-access'] },
+    { profileContext: { startedBundles: ['dsh-tool-gate', '@jeromek/dsh-tools-access'] } },
+    { mode: 'warn', packages: ['@jeromek/dsh-tools-access'] },
   );
   assert.ok(d.conflicts.includes('dsh-tool-gate'), '真实门禁必须仍被检出');
-  assert.ok(d.conflicts.includes('@local/dsh-tools-access'), '自定义包名也必须被检出');
+  assert.ok(d.conflicts.includes('@jeromek/dsh-tools-access'), '自定义包名也必须被检出');
 });
 
 test('同类门禁包名特征识别不依赖 entry id', () => {
   for (const name of ['dsh-tool-gate', '@suntion/dsh-tool-gate', 'dsh-toolgate', 'dsh-tool-visibility', 'dsh-claw-gate', '@scope/dsh-gov']) {
     assert.equal(isGatePackage(name), true, name);
   }
-  assert.equal(isGatePackage('@local/dsh-tools-access'), false);
+  assert.equal(isGatePackage('@jeromek/dsh-tools-access'), false);
   assert.equal(isGatePackage('dsh-agent-teams'), false);
 });
 
