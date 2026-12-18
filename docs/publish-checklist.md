@@ -1,9 +1,9 @@
 # 发布清单（发布前逐项确认）
 
 > 目标：把 `@kaijerome/dsh-tools-access` 发布到 npm + GitHub。
-> 当前状态：**已发布** `@kaijerome/dsh-tools-access@0.1.0`（npm `latest`，公开包，2026-12-19 00:28:47 CST）。
-> 进度：GitHub 已建仓并推送；本地包名与 profile 已切换到 `@kaijerome/dsh-tools-access`，重载验证通过；npm 已由账号 `kaijerome` 发布。
-> 发布后说明：npm 的 `0.1.0` 构建自提交 `f08cd2c`；之后 `main` 上的 browser/CUA 与重载会话连续性修复尚未包含在 `0.1.0` 中，需发布新版本后才能通过 npm 获取。
+> 当前状态：**已发布** `@kaijerome/dsh-tools-access@0.1.1`（npm `latest`，公开包，2026-12-19 00:49:48 CST）。
+> 进度：GitHub 已建仓并推送；本地包名与 profile 已切换到 `@kaijerome/dsh-tools-access`，重载验证通过；npm 已由账号 `kaijerome` 发布 `0.1.0`（历史版本）和 `0.1.1`（当前 latest）。
+> 版本说明：`0.1.1` 基于 `e230562`，包含 `2a33c52` 的 browser/CUA 与重载会话连续性修复；tarball SHA-1 `18849afa47e4c2b635833d4513379e21dd625f08`。
 
 ---
 
@@ -85,7 +85,7 @@ npm run prepublish:check
 npm pack --dry-run
 ```
 
-应看到 26 个文件、包大小约 89.9 KB（解包约 293.9 KB）。**确认包含**：`index.js`、`lib/`、`cordis.patch.yml`、`icon.svg`、`README.md`、`LICENSE`。
+`0.1.1` 应看到 26 个文件、包大小 91,998 字节（约 92.0 KB，解包 300,247 字节）。**确认包含**：`index.js`、`lib/`、`cordis.patch.yml`、`icon.svg`、`README.md`、`LICENSE`。
 
 **不该包含**：`tests/`、`scripts/`、`docs/evidence/`、`.live-check-baseline.json`。
 
@@ -97,9 +97,10 @@ npm publish --access public
 
 **为什么必须 `--access public`**：scoped 包（`@kaijerome/...`）默认是私有的，不加这个参数会发布失败或变成私有包（私有包需要付费账号）。
 
-npm 可能先返回 `202` 和“being processed”，此时注册表暂时只有公开占位版本
-`0.0.0-stage`；本次约 2 分半后 `0.1.0` 才出现。`202` 不等于发布失败，
-应确认 `latest` 与 `0.1.0`，不要对占位版本执行 `unpublish`。
+npm 可能先返回 `202` 和“being processed”。首次发布 `0.1.0` 时注册表暂时只有公开占位版本
+`0.0.0-stage`，约 2 分半后 `0.1.0` 才出现；更新发布 `0.1.1` 时 `16:44:39 UTC` 返回 `202`，
+`16:49:48 UTC` 才成为 `latest`。`202` 不等于发布失败，应轮询确认 `latest` 与新版本号，
+不要对占位版本执行 `unpublish`。
 
 ### 2.5 发布后验证
 
@@ -108,8 +109,11 @@ npm view @kaijerome/dsh-tools-access
 npm view @kaijerome/dsh-tools-access dist.tarball
 ```
 
-本次结果：`latest` 与 `0.1.0` 均为已发布版本，发布者 `kaijerome`，26 个文件；
-tarball：https://registry.npmjs.org/@kaijerome/dsh-tools-access/-/dsh-tools-access-0.1.0.tgz
+最终结果：`latest` 与 `0.1.1` 均为已发布版本，发布者 `kaijerome`，26 个文件；从公共 npm
+重新下载安装后，`index.js`、`lib/intent.js`、`lib/registry.js` 与工作区提交内容逐字节哈希一致。
+tarball：https://registry.npmjs.org/@kaijerome/dsh-tools-access/-/dsh-tools-access-0.1.1.tgz
+
+`0.1.0` 仍可安装（不含 `2a33c52` 的修复），新安装应选择 `0.1.1`。
 
 ---
 
