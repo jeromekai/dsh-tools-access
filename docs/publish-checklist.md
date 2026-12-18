@@ -21,20 +21,21 @@
 - 工作流只申请 `contents: read`，token 只在发布步骤通过环境变量注入；不写入仓库、日志或构建产物。
 - 手动在本地执行 `npm publish` 已废弃，本地 npm token 不参与 CI 发布。
 
-## 2. 一次性配置（由仓库管理员在 GitHub 网页手动完成）
+## 2. GitHub secret 配置与轮换
 
-1. 打开 GitHub 仓库 `jeromekai/dsh-tools-access` → **Settings → Secrets and variables → Actions**。
-2. 在 **Secrets** 页签点 **New repository secret**：
-   - Name：`NPM_TOKEN`（大小写必须一致）
-   - Secret：在 npm 账号 `kaijerome` 生成的发布令牌。推荐使用 Granular Access Token：
-     - 权限：Read and write；
-     - 只选择 `@kaijerome` / 本包，不要给全账号写权限；
-     - CI 没有交互式 OTP，需要允许绕过 2FA 发布（Bypass 2FA）；
-     - 按 npm/团队有效期策略设置到期时间，到期前轮换并在这里更新 secret。
-3. 确认仓库 **Actions** 已启用；首次运行需要仓库允许 GitHub Actions 使用 `actions/checkout@v4` 与 `actions/setup-node@v4`。
-4. 不要在本仓库任何文件、提交、issue、聊天记录或 workflow 中写入 token；只保存到上面的 GitHub encrypted secret。
+`NPM_TOKEN` 已在仓库 **Settings → Secrets and variables → Actions** 中配置；GitHub 仅保存加密后的值，不能回读。
 
-**本次尚未代填该 secret**：在 `NPM_TOKEN` 配置完成前，推 tag 会在发布步骤明确报错并停止，不会发布到 npm。
+1. 打开 GitHub 仓库 `jeromekai/dsh-tools-access` → **Settings → Secrets and variables → Actions** → **Secrets**。
+2. 在 npm 账号 `kaijerome` 创建 **Granular Access Token**：
+   - 权限选 **Read and write (publish and stage)**；
+   - 只选择 `@kaijerome` 作用域，不要给全账号写权限；
+   - CI 无交互式 OTP，需勾选 **Bypass 2FA**；
+   - npm 对写权限令牌上限为 **90 天**（默认 7 天），不能设置到 2036 年之类的长期有效期；
+   - npm 页面警告：可直接发布的 bypass 2FA 令牌将在 **2027 年 1 月被强制撤销**，因此应在此之前迁移到 npm Trusted Publishing（GitHub Actions OIDC）或轮换新令牌。
+3. 在仓库点 **New repository secret**（已有则更新）：Name 必须为 `NPM_TOKEN`，Secret 填上述令牌明文。
+4. 当前（2026-12-19 轮换）令牌名 `dsh-tools-access-ci-20261219`，到期时间 `2027-03-18T17:21:24.864Z`；旧的本机发布令牌已撤销，本机 `~/.npmrc` 中的旧凭据已移除。轮换后以 npm 令牌列表的实际到期时间为准。
+5. 确认仓库 **Actions** 已启用；首次运行需要允许使用 `actions/checkout@v4` 与 `actions/setup-node@v4`。
+6. 不要在本仓库任何文件、提交、issue、聊天记录或 workflow 中写入 token；只保存到上述 GitHub encrypted secret。不要在本机 `~/.npmrc` 保存长期发布令牌。
 
 ## 3. 每次发版步骤（本地 PowerShell，仓库根目录）
 
