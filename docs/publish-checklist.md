@@ -1,41 +1,38 @@
 # 发布清单（GitHub Actions 自动发布）
 
-> 发布渠道：推送 `v*` tag → GitHub Actions 测试 → 自动发布到 npm。
-> 当前已发布：`@kaijerome/dsh-tools-access@0.1.1`（公开，npm `latest`）。
-> `0.1.0`、`0.1.1` 是切换到自动流程前的历史手动发布版本，**不要再次推送 `v0.1.0` / `v0.1.1`**。
-> 从本流程启用起，**不再在本地执行 `npm publish`**。
+> 发布渠道：推送 `v*` tag → GitHub Actions 测试 → npm Trusted Publishing（GitHub Actions OIDC）自动发布。
+> 当前已发布：`@kaijerome/dsh-tools-access@0.1.2`（公开，npm `latest`，带 SLSA provenance）。
+> `0.1.0`、`0.1.1` 是早期版本，`0.1.2` 是首次通过 Trusted Publishing 发布的版本；**不要重复推送已有版本的 tag**。
+> 从 OIDC 流程启用起，**不再在本地执行 `npm publish`，也不再使用 `NPM_TOKEN` secret**。
 
 ## 1. 工作流
 
 - 文件：`.github/workflows/publish.yml`
 - 触发：`push` 名字匹配 `v*` 的 tag，例如 `v1.2.3`。
-- Runner：`ubuntu-latest`，`actions/setup-node@v4`，`node-version: '20'`，registry `https://registry.npmjs.org`。
+- Runner：`ubuntu-latest`，`actions/checkout@v6`，`actions/setup-node@v6`，`node-version: '24'`，registry `https://registry.npmjs.org`，`package-manager-cache: false`。
 - 发布顺序与门禁：
   1. 校验 `package.json` 的 `version` 是合法 semver（可带 prerelease/build 标识）。
   2. 校验 `GITHUB_REF_NAME` 精确等于 `v` + `package.json` 的 `version`。
   3. 查询公共 npm registry 的 `包名/版本`：`404` 才继续；`200`（已存在）或其他状态码都失败。
   4. `npm ci`（依赖 `package-lock.json`，必须提交且与 `package.json` 同步）。
   5. `npm test`；测试失败时后续步骤不会运行，因此不会发布。
-  6. 使用 `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` 执行 `npm publish --access public`。
-     本包是 scoped 包（`@kaijerome/...`），必须带 `--access public`。
-- 工作流只申请 `contents: read`，token 只在发布步骤通过环境变量注入；不写入仓库、日志或构建产物。
-- 手动在本地执行 `npm publish` 已废弃，本地 npm token 不参与 CI 发布。
+  6. 执行 `npm publish --access public`，由 npm CLI 自动读取 GitHub Actions OIDC 身份并换取短时、工作流绑定的发布凭据。本包是 scoped 包（`@kaijerome/...`），必须带 `--access public`。
+- 工作流权限只有 `contents: read` 与 `id-token: write`；不引用 `secrets.NPM_TOKEN` / `NODE_AUTH_TOKEN`，仓库中不保存任何 npm 发布令牌。
+- Trusted Publishing 要求 npm CLI ≥ 11.5.1、Node ≥ 22.14.0，所以使用 Node 24。公开仓库发布公开包时自动生成 provenance，无需手动加 `--provenance`。
+- 本地执行 `npm publish` 已废弃；不要为本仓库重新创建长期发布令牌。
 
-## 2. GitHub secret 配置与轮换
+## 2. Trusted Publishing 配置（已完成）
 
-`NPM_TOKEN` 已在仓库 **Settings → Secrets and variables → Actions** 中配置；GitHub 仅保存加密后的值，不能回读。
-
-1. 打开 GitHub 仓库 `jeromekai/dsh-tools-access` → **Settings → Secrets and variables → Actions** → **Secrets**。
-2. 在 npm 账号 `kaijerome` 创建 **Granular Access Token**：
-   - 权限选 **Read and write (publish and stage)**；
-   - 只选择 `@kaijerome` 作用域，不要给全账号写权限；
-   - CI 无交互式 OTP，需勾选 **Bypass 2FA**；
-   - npm 对写权限令牌上限为 **90 天**（默认 7 天），不能设置到 2036 年之类的长期有效期；
-   - npm 页面警告：可直接发布的 bypass 2FA 令牌将在 **2027 年 1 月被强制撤销**，因此应在此之前迁移到 npm Trusted Publishing（GitHub Actions OIDC）或轮换新令牌。
-3. 在仓库点 **New repository secret**（已有则更新）：Name 必须为 `NPM_TOKEN`，Secret 填上述令牌明文。
-4. 当前（2026-12-19 轮换）令牌名 `dsh-tools-access-ci-20261219`，到期时间 `2027-03-18T17:21:24.864Z`；旧的本机发布令牌已撤销，本机 `~/.npmrc` 中的旧凭据已移除。轮换后以 npm 令牌列表的实际到期时间为准。
-5. 确认仓库 **Actions** 已启用；首次运行需要允许使用 `actions/checkout@v4` 与 `actions/setup-node@v4`。
-6. 不要在本仓库任何文件、提交、issue、聊天记录或 workflow 中写入 token；只保存到上述 GitHub encrypted secret。不要在本机 `~/.npmrc` 保存长期发布令牌。
+1. npm 账号 `kaijerome` 已启用 2FA（恢复码由账号本人保存，不写入仓库）。
+2. npm 包页面 **@kaijerome/dsh-tools-access → Settings → Trusted Publisher** 已配置 GitHub Actions：
+   - Organization or user：`jeromekai`
+   - Repository：`dsh-tools-access`
+   - Workflow filename：`publish.yml`（只填文件名，必须位于 `.github/workflows/`）
+   - Environment name：留空
+   - Allowed actions：允许 **npm publish**（`npm stage publish` 为默认权限）
+3. Trusted Publisher 新配置须在限定时间内完成一次成功发布以验证绑定；`v0.1.2` 已成功验证，npm 注册表显示 `gitHead=710e2f8`、发布者 `GitHub Actions`、`dist.attestations.provenance.predicateType=https://slsa.dev/provenance/v1`。
+4. GitHub 仓库 **Settings → Secrets and variables → Actions** 中 `NPM_TOKEN` 已删除（仓库 secrets 数量为 0）；npm 账号里用于 CI 的 API token 已撤销。不要再创建或保存 `NPM_TOKEN`。
+5. 若配置过期或被删除，按 npm 官方文档在包 Settings 重新添加同一 GitHub Actions 连接，并在约 2 天内推一个新版本 tag 完成首次发布验证。
 
 ## 3. 每次发版步骤（本地 PowerShell，仓库根目录）
 
@@ -101,10 +98,11 @@ gh run watch
 
 ## 5. 常见问题
 
-- **`403 Forbidden` / `401 Unauthorized`**：`NPM_TOKEN` 未配置、过期、没有 `@kaijerome` 写权限，或 granular token 未允许绕过 2FA。更新 GitHub secret，不要改 workflow 里的 token 处理方式。
+- **`403 Forbidden` / `401 Unauthorized` / `ENEEDAUTH`**：确认 workflow 有 `permissions: id-token: write`、使用 GitHub-hosted runner、Node/npm 版本满足要求，并核对 npm Trusted Publisher 的 owner/repository/workflow filename 与仓库完全一致（大小写敏感）。不要改回 `NPM_TOKEN`。
 - **tag 与 version 不一致**：workflow 在安装依赖前就失败。修正 `package.json`（必要时 `package-lock.json`）并重新提交后再创建正确 tag；已推送的错误 tag 需删除后重推。
 - **版本已存在**：workflow 在测试前就失败。npm 版本不可覆盖，升级到新的 semver 再发。
-- **`npm ci` 失败**：确认 `package-lock.json` 已提交且和 `package.json` 同步。改动依赖或版本后用 npm 10 重新生成锁文件并一并提交。
+- **`npm ci` 失败**：确认 `package-lock.json` 已提交且和 `package.json` 同步。改动依赖或版本后用 Node 24 自带 npm 重新生成锁文件并一并提交。
+- **`npm test` 在 Node 24 找不到 `tests` 模块**：Node 24 不接受把目录直接作为 `node --test tests` 的参数；本仓库已改为 `node --test tests/*.test.js`（本地 Windows 与 GitHub Linux runner 均验证通过）。
 - **测试失败**：`Install dependencies` 通过后仍会停在 `Run tests`，不会进入 `Publish to npm`。
 - **撤回**：npm 已发布版本不可覆盖；72 小时内可在 npm 网页手动 unpublish，之后只能 deprecate。优先发新补丁版本。
 
