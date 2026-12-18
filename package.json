@@ -1,0 +1,42 @@
+{
+  "name": "@local/dsh-tools-access",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Intent-based tool access control, per-turn quota, and audit for DeepSeek Harness agents.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "test": "node --test tests",
+    "test:e2e": "node scripts/probes/e2e-auto.mjs",
+    "test:mutate": "node scripts/probes/mutate-e2e.mjs",
+    "test:all": "node --test tests && node scripts/probes/e2e-auto.mjs && node scripts/probes/mutate-e2e.mjs",
+    "live:baseline": "node scripts/probes/live-check.mjs baseline",
+    "live:verify": "node scripts/probes/live-check.mjs verify"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/DETAIL.md",
+    "docs/development.md",
+    "docs/requirements.md",
+    "docs/roadmap.md",
+    "docs/compat-matrix.md",
+    "docs/operations.md",
+    "icon.svg",
+    "README.md"
+  ]
+}

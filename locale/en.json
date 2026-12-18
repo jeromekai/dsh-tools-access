@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Intent-based tool access",
+    "description": "Opens tools on demand from user intent: rules first, optional LLM fallback, per-turn budget, and audit; high-risk tools denied by default.",
+    "detail": "docs/DETAIL.md"
+  }
+}

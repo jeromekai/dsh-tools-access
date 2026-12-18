@@ -1,0 +1,13 @@
+- insert:
+    - id: tools-access
+      name: '@local/dsh-tools-access'
+      config:
+        defaultAction: deny
+        unknownTools: deny
+        llmFallback: true
+        approvalMode: ask
+        compat: warn
+        budget:
+          maxCalls: 60
+          maxTokens: 60000
+          warnRatio: 0.8
