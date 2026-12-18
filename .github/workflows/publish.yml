@@ -1,0 +1,82 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Validate tag and unpublished version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="$(node -p "require('./package.json').version")"
+          PACKAGE_NAME="$(node -p "require('./package.json').name")"
+          ENCODED_NAME="$(node -p "encodeURIComponent(require('./package.json').name)")"
+          ENCODED_VERSION="$(node -p "encodeURIComponent(require('./package.json').version)")"
+          TAG="${GITHUB_REF_NAME}"
+          echo "tag=${TAG} package=${PACKAGE_NAME}@${VERSION}"
+
+          # 包版本必须是合法 semver，且 tag 必须精确等于 v + package.json version。
+          if [[ ! "${VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::package.json version '${VERSION}' 不是合法 semver"
+            exit 1
+          fi
+          if [[ "${TAG}" != "v${VERSION}" ]]; then
+            echo "::error::tag ${TAG} 与 package.json version ${VERSION} 不一致，期望 v${VERSION}"
+            exit 1
+          fi
+
+          # 公共 registry 查询：200=已存在，404=尚未发布，其他状态=查询失败。
+          # 只有明确得到 404 才继续；任何异常都停止发布。
+          HTTP_STATUS="$(curl --silent --show-error --retry 3 --retry-all-errors \
+            --output /tmp/npm-version.json --write-out '%{http_code}' \
+            "https://registry.npmjs.org/${ENCODED_NAME}/${ENCODED_VERSION}")"
+          if [[ "${HTTP_STATUS}" == "200" ]]; then
+            echo "::error::${PACKAGE_NAME}@${VERSION} 已存在于 npm，拒绝重复发布"
+            head -c 500 /tmp/npm-version.json
+            echo
+            exit 1
+          fi
+          if [[ "${HTTP_STATUS}" != "404" ]]; then
+            echo "::error::查询 npm registry 失败（HTTP ${HTTP_STATUS}），停止发布"
+            head -c 500 /tmp/npm-version.json || true
+            echo
+            exit 1
+          fi
+          echo "${PACKAGE_NAME}@${VERSION} 尚未发布，版本校验通过"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Publish to npm
+        shell: bash
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::error::NPM_TOKEN secret 未配置，请在 GitHub 仓库 Settings → Secrets and variables → Actions 中添加"
+            exit 1
+          fi
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
