@@ -5,15 +5,12 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  parseIntentDetailed,
-  effectiveIntentTags,
   applyUpgradeSignals,
   HIGH_RISK_TAGS,
   INTENT_VERSION,
   classifyIntentWithLlm,
   normalizeTags,
   isContextFollowUp,
-  isUserMessage,
   messageText,
   createRuleStats,
   recordRuleStats,
@@ -43,6 +40,14 @@ import { dryRun, statusSnapshot, predictLlmFallback } from './lib/ops.js';
 import { discoverUnknownTools } from './lib/discovery.js';
 import { consultEnhancedBackend } from './lib/backends.js';
 import { checkToolParameters } from './lib/paramguard.js';
+import {
+  isSubagentAgent,
+  isIntentMessage,
+  intentMessagesText,
+  safeParseIntent as safeParseIntentCore,
+  pickReferentTags as pickReferentTagsCore,
+  pushTurnTags,
+} from './lib/intent-helpers.js';
 
 export const name = 'dsh-tools-access';
 export const inject = ['tools'];
@@ -475,65 +480,12 @@ export function apply(ctx, rawConfig = {}) {
     return agent?.session?.header?.origin === 'subagent';
   }
 
-  /** 只有真实用户输入（含子 Agent 收到的任务提示、定时任务指令）参与意图解析；插件/运行时通知不计入。 */
-  function isIntentMessage(agent, message) {
-    if (message?.source && typeof message.source === 'object') {
-      const kind = message.source.kind;
-      if (kind === 'agent-message') return isSubagentAgent(agent);
-      if (kind && kind !== 'user' && kind !== 'schedule') return false;
-    }
-    return isUserMessage(message);
-  }
-
-  function intentMessagesText(agent, messages) {
-    if (typeof messages === 'string') return messages;
-    if (!Array.isArray(messages)) {
-      return messages && isIntentMessage(agent, messages) ? messageText(messages) : '';
-    }
-    return messages
-      .filter((message) => isIntentMessage(agent, message))
-      .map(messageText)
-      .filter((text) => text.trim().length > 0)
-      .join('\n');
-  }
-
   /**
-   * fail-closed 解析：解析失败/非法结果时保留当前状态，不扩权。
-   * ④ 低置信度也在这里收口：`tags` 只取 `effectiveIntentTags`（排除低置信度/被否定/条件未满足），
-   * 与 `dryRun` 同源，避免干跑与真实路径授予不同能力集。
+   * fail-closed 解析：委托 `lib/intent-helpers.js`，这里只注入本实例的 `config.intentVersion`。
+   * 抽出的原因：该函数只依赖参数与 config，不碰会话状态，可独立测试。
    */
   function safeParseIntent(text) {
-    try {
-      const version = config.intentVersion ?? INTENT_VERSION;
-      const parsed = parseIntentDetailed(text, { version });
-      if (!parsed || !Array.isArray(parsed.tags) || parsed.failed) {
-        return {
-          ...(parsed ?? {}),
-          version,
-          tags: null,
-          matched: parsed?.matched ?? [],
-          negated: parsed?.negated ?? [],
-          conditions: parsed?.conditions ?? [],
-          failed: true,
-        };
-      }
-      return {
-        ...parsed,
-        version: parsed.version ?? version,
-        tags: normalizeTags(effectiveIntentTags(parsed) ?? []),
-        matched: parsed.matched ?? [],
-        failed: false,
-      };
-    } catch {
-      return {
-        version: config.intentVersion ?? INTENT_VERSION,
-        tags: null,
-        matched: [],
-        negated: [],
-        conditions: [],
-        failed: true,
-      };
-    }
+    return safeParseIntentCore(text, config.intentVersion);
   }
 
   function setLastDeny(state, payload) {
@@ -549,35 +501,17 @@ export function apply(ctx, rawConfig = {}) {
   }
 
   /**
-   * ⑥ 为指代轮挑选要继承的标签。
-   *
-   * 问题：旧实现无条件继承 `state.intentTags`（= 紧邻的上一轮）。实测「coding → 闲聊 → 把刚才的结果整理一下」
-   * 会让指代轮继承 `simple_qa`，丢掉 `coding`，于是为 `coding` 配置的场景预算/审批全部失效。
-   *
-   * 规则：从最近几轮里挑**最近一轮含具体标签**（非 `simple_qa`/`general_task`）的标签；
-   * 若最近几轮都只有泛化标签，则退回紧邻上一轮（保持旧行为，不猜测）。
-   * 仍然不解析"那个"具体指向哪个对象——那需要语义理解，超出正则能力；这里只解决
-   * "继承了错误轮次"这一确定性缺陷。
+   * ⑥ 为指代轮挑选要继承的标签（实现见 `lib/intent-helpers.js` 的 `pickReferentTags`）。
+   * 这里只做 state → 参数的适配。
    */
   function pickReferentTags(state) {
-    const current = normalizeTags(state.intentTags ?? []);
-    const history = Array.isArray(state.recentTurnTags) ? state.recentTurnTags : [];
-    for (let i = history.length - 1; i >= 0; i -= 1) {
-      const tags = normalizeTags(history[i] ?? []);
-      if (tags.some((tag) => tag !== 'simple_qa' && tag !== 'general_task')) return tags;
-    }
-    return current;
+    return pickReferentTagsCore(state.intentTags, state.recentTurnTags);
   }
 
-  /** 记录本轮标签到历史（供 ⑥ 指代轮挑选继承目标）；同轮重复记录只更新最后一条。 */
+  /** 记录本轮标签到历史（实现见 `lib/intent-helpers.js` 的 `pushTurnTags`）。 */
   function rememberTurnTags(state, tags) {
     if (!state) return;
-    const normalized = normalizeTags(Array.isArray(tags) ? tags : []);
-    const history = Array.isArray(state.recentTurnTags) ? state.recentTurnTags : (state.recentTurnTags = []);
-    const last = history[history.length - 1];
-    if (last && Array.isArray(last) && last.join(',') === normalized.join(',')) return;
-    history.push([...normalized]);
-    while (history.length > 8) history.shift();
+    state.recentTurnTags = pushTurnTags(state.recentTurnTags, tags);
   }
 
   /** 根据同步规则结果刷新状态（inserted 中调用，不能 await）。 */
