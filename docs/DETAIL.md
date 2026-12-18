@@ -8,7 +8,7 @@
 - 按需开放：
   - 通过 `agent.ctx.tools.restrict({ deny })` 从工具面中隐去未放行的工具（`run_code` 永不进入 deny，由执行前守卫拦截）。
   - 通过 `tools/pre-execute` 拦截未放行的工具调用，并为需要审批的工具返回 `ask` 或 `deny`。
-  - 通过 `tools.guard` 对实际执行的顶层调用做同步兜底；code mode 下 `run_code` 入口由 pre-execute 把关。实机（2026-12-15）验证：PTC 程序内 `tools` 仅绑定策略放行的工具，未放行工具不可见；已绑定但需审批的工具在程序内调用仍被审批门禁拒绝，不会绕过（见 `development.md`）。
+  - 通过 `tools.guard` 对实际执行的顶层调用做同步兜底；code mode 下 `run_code` 入口由 pre-execute 把关。实机（2026-12-15）验证：PTC 程序内 `tools` 仅绑定策略放行的工具，未放行工具不可见；已绑定但需审批的工具在程序内调用仍被审批门禁拒绝，不会绕过。
 - 逃生口：用户消息中显式写“强制启用 read”“force allow bash”“全部工具”等，可覆盖自动路由并记录审计。
 - 预算：每轮默认最多 60 次工具调用、60000 token 估算；超过 80% 时一次性提示，超硬限拒绝执行。
 - 配置校验与运维（Phase 10）：启动时校验配置，非法字段抛出可操作错误；支持 `scenarios` 按意图标签覆盖预算/审批模式/策略；`lib/ops.js` 提供只读 `dryRun`（策略干跑）与 `statusSnapshot`（状态快照），运行时不增加 UI。详见 `docs/operations.md`。

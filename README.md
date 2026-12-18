@@ -125,8 +125,9 @@ npm run live:verify      # 自动判定 3 条：restrict / intent-route / tool_c
 
 - [docs/DETAIL.md](docs/DETAIL.md) — 功能与配置详解
 - [docs/operations.md](docs/operations.md) — 运维与排障
-- [docs/development.md](docs/development.md) — 实现细节、审查记录、已知限制
 - [docs/compat-matrix.md](docs/compat-matrix.md) — 与其他门禁插件共存的注意事项
+
+> 开发过程记录（实现细节、9 轮代码审查、变异测试报告）在源码仓库的 `docs/development.md` 与 `docs/roadmap.md`，**不随 npm 包分发**。
 
 ## 已知限制
 

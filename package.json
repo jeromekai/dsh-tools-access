@@ -52,11 +52,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs/DETAIL.md",
-    "docs/development.md",
-    "docs/requirements.md",
-    "docs/roadmap.md",
-    "docs/compat-matrix.md",
     "docs/operations.md",
+    "docs/compat-matrix.md",
     "icon.svg",
     "README.md",
     "LICENSE"
