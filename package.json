@@ -27,11 +27,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JeromeK/dsh-tools-access.git"
+    "url": "git+https://github.com/jeromekai/dsh-tools-access.git"
   },
-  "homepage": "https://github.com/JeromeK/dsh-tools-access#readme",
+  "homepage": "https://github.com/jeromekai/dsh-tools-access#readme",
   "bugs": {
-    "url": "https://github.com/JeromeK/dsh-tools-access/issues"
+    "url": "https://github.com/jeromekai/dsh-tools-access/issues"
   },
   "engines": {
     "dsh": "^0.3.0-rc.2"

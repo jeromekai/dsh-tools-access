@@ -14,7 +14,7 @@
 
 1. 打开 https://github.com/new
 2. Repository name: `dsh-tools-access`
-3. Owner: `JeromeK`
+3. Owner: `jeromekai`
 4. 可见性：**建议 Public**
    - 理由：这是**安全门禁**插件，用户必须能审计代码才敢用。私有会直接劝退。
    - 若坚持私有：`npm publish` 后源码仍会公开（npm tarball 含全部源码），私有只剩"自己管理"的作用。
@@ -26,14 +26,14 @@
 ```powershell
 winget install GitHub.cli
 gh auth login
-gh repo create JeromeK/dsh-tools-access --public --source=. --remote=origin --push
+gh repo create jeromekai/dsh-tools-access --public --source=. --remote=origin --push
 ```
 
 ### 1.2 推送
 
 ```powershell
 cd E:\OwnSpace\dsh-tools-access
-git remote add origin https://github.com/JeromeK/dsh-tools-access.git
+git remote add origin https://github.com/jeromekai/dsh-tools-access.git
 git branch -M main
 git push -u origin main
 ```
@@ -45,7 +45,7 @@ git remote -v
 git log --oneline -1
 ```
 
-**注意**：`package.json` 里的 `repository.url` 我填的是 `https://github.com/JeromeK/dsh-tools-access.git`。若实际仓库名不同，需同步改。
+**注意**：`package.json` 里的 `repository.url` 我填的是 `https://github.com/jeromekai/dsh-tools-access.git`。若实际仓库名不同，需同步改。
 
 ---
 
@@ -162,7 +162,7 @@ npm 不允许删除已发布版本（72 小时内可 `npm unpublish`，之后只
 **发版前务必确认 `npm pack --dry-run` 内容正确。**
 
 ### Q5: 要不要同时发 GitHub 和 npm
-- **只发 GitHub**：用户 `pnpm add github:JeromeK/dsh-tools-access`，无需 npm 账号
+- **只发 GitHub**：用户 `pnpm add github:jeromekai/dsh-tools-access`，无需 npm 账号
 - **只发 npm**：用户 `pnpm add @jeromek/dsh-tools-access`
 - **都发**（推荐）：npm 是主渠道，GitHub 供审计和提 issue
 
