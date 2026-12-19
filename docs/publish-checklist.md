@@ -1,7 +1,7 @@
 # 发布清单（GitHub Actions 自动发布）
 
 > 发布渠道：推送 `v*` tag → GitHub Actions 测试 → npm Trusted Publishing（GitHub Actions OIDC）自动发布。
-> 当前已发布：`@kaijerome/dsh-tools-access@0.2.0`（公开，npm `latest`，带 SLSA provenance）。
+> 当前已发布：`@kaijerome/dsh-tools-access@0.2.1`（公开，npm `latest`，带 SLSA provenance）。
 > `0.1.0`、`0.1.1`、`0.1.2`、`0.1.3` 是早期版本，`0.1.2` 是首次通过 Trusted Publishing 发布的版本；**不要重复推送已有版本的 tag**。
 > 从 OIDC 流程启用起，**不再在本地执行 `npm publish`，也不再使用 `NPM_TOKEN` secret**。
 
