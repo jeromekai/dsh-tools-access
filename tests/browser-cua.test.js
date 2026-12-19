@@ -109,7 +109,7 @@ test('①/⑥ 指代跟进：你来操作这2步 必须识别为承接上文', (
 
 test('⑧ 注册表：CUA 工具不在 unknownTools 默认拒绝面里，但 simple_qa 仍不放行', () => {
   const registry = createRegistry();
-  assert.equal(registry.names().length, 78, '通配登记不改变标准工具面的既有计数');
+  assert.equal(registry.names().length, 110, '标准工具面包含内置工具、上下文压缩、记忆及已登记扩展');
   for (const name of ['cua', 'cua_run_code']) {
     const meta = registry.metadataFor(name);
     assert.equal(meta.registered, true, `${name} 应被 cua* 通配登记`);

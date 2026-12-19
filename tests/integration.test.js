@@ -227,7 +227,8 @@ test('明确多 Agent：进入白名单、需审批、guard 放行', async () =>
   assert.equal(ask.kind, 'ask');
   const guard = guards[0];
   assert.equal(guard({ name: 'agent_teams', agent }), undefined);
-  assert.ok(guard({ name: 'bash', agent }));
+  assert.equal(guard({ name: 'bash', agent }), undefined, '内置 bash 属于默认放行来源');
+  assert.ok(guard({ name: 'cua', agent }), '未获准的第三方插件仍被 guard 拦截');
 });
 
 test('高风险工具在 approvalMode=deny 时直接拒绝', async () => {

@@ -432,7 +432,7 @@ test('checkCapabilityGuard：人为不一致输入下 enforce 拒绝、warn 告�
   assert.equal(custom.violations[0].tool, 'read');
 });
 
-test('契约：能力集会话单向升级、跨轮不抖动且会话隔离', async () => {
+test('契约：受信任来源默认放行；非基线能力按轮次单向升级且会话隔离', async () => {
   const { ctx, emit, waterfall } = makeHarness();
   apply(ctx, { llmFallback: false, audit: false, approvalMode: 'ask' });
   const agent = makeAgent('sess-a');
@@ -447,12 +447,14 @@ test('契约：能力集会话单向升级、跨轮不抖动且会话隔离', as
   const preExecute = (name, callId) => waterfall('tools/pre-execute', { name, agent, callId }, () => ({ kind: 'allow' }));
 
   await runTurn('你好', 1);
-  assert.equal((await preExecute('write', 'c1')).kind, 'deny');
+  assert.equal((await preExecute('write', 'c1')).kind, 'allow', '内置 write 无需 coding 意图');
+  assert.equal((await preExecute('agent_teams', 'c0')).kind, 'deny', '未命中多 Agent 意图的扩展仍被拦截');
   assert.equal(agent.filters.length, 1, '简单问答不重复 restrict');
 
-  await runTurn('修复 bug 并运行测试', 2);
+  await runTurn('帮我并行开多个 agent 团队分析这个项目', 2);
   assert.equal((await preExecute('write', 'c2')).kind, 'allow');
   assert.equal((await preExecute('pwsh', 'c3')).kind, 'allow');
+  assert.equal((await preExecute('agent_teams', 'c3b')).kind, 'ask', '扩展工具获准后仍需审批');
   assert.equal(agent.filters.length, 2, '能力升级只增加一次 restrict');
 
   await runTurn('你好', 3);
@@ -462,14 +464,15 @@ test('契约：能力集会话单向升级、跨轮不抖动且会话隔离', as
   await runTurn('继续', 4);
   assert.equal((await preExecute('write', 'c5')).kind, 'allow', 'follow-up 继承既有能力');
   assert.equal(agent.filters.length, 2, 'follow-up 不重复 restrict');
-  assert.equal((await preExecute('agent_teams', 'c6')).kind, 'deny');
+  assert.equal((await preExecute('agent_teams', 'c6')).kind, 'ask', '已获准的扩展能力不因后续简单对话降级');
 
   const other = makeAgent('sess-b');
   emit('agent/created', { agent: other });
   const otherMsg = userMsg('你好');
   emit('agent/inbox/inserted', { agent: other, message: otherMsg });
   await waterfall('agent/pre-step', { agent: other, messages: [otherMsg], turn: 1, step: 1 }, ENTER);
-  assert.equal((await waterfall('tools/pre-execute', { name: 'write', agent: other, callId: 'o1' }, () => ({ kind: 'allow' }))).kind, 'deny', '会话间能力集隔离');
+  assert.equal((await waterfall('tools/pre-execute', { name: 'write', agent: other, callId: 'o1' }, () => ({ kind: 'allow' }))).kind, 'allow', '默认放行对所有会话一致');
+  assert.equal((await waterfall('tools/pre-execute', { name: 'agent_teams', agent: other, callId: 'o2' }, () => ({ kind: 'allow' }))).kind, 'deny', '会话间能力集隔离');
   assert.equal(other.filters.length, 1);
 });
 

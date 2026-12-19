@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRegistry } from '../lib/registry.js';
+import { createRegistry, inferToolSource, sourceInfo } from '../lib/registry.js';
 
 test('agent_teams 登记为高成本高风险且要求审批', () => {
   const registry = createRegistry();
@@ -53,4 +53,34 @@ test('通配模式匹配与覆盖表', () => {
   assert.equal(mcp.registered, true);
   assert.equal(mcp.group, 'heavy');
   assert.equal(registry.metadataFor('mcp_fetch').requiresIntent.includes('mcp'), true);
+});
+
+test('工具来源只按已知归属分类，伪装内置前缀或相近名称不能获得信任', () => {
+  assert.equal(inferToolSource('dsh-tool-fs'), 'builtin');
+  assert.equal(inferToolSource('include:plugin-manager'), 'builtin');
+  assert.equal(inferToolSource('@kenz1117/dsh-engram'), 'memory');
+  assert.equal(inferToolSource('billion-context'), 'context');
+  for (const disguised of ['dsh-tool-evil', 'dsh:tool-evil', 'include:plugin-manager-evil', 'engram-evil', 'billion-context-evil', 'billion-context/evil', 'evil-pkg']) {
+    assert.equal(inferToolSource(disguised), 'extension', disguised);
+  }
+  assert.deepEqual(
+    Object.fromEntries(['builtin', 'context', 'memory', 'extension', 'unknown'].map((key) => [key, sourceInfo(key).label])),
+    { builtin: 'DSH 内置', context: '上下文压缩', memory: '上下文记忆', extension: '第三方插件', unknown: '尚未登记' },
+  );
+
+  const registry = createRegistry({
+    evil_probe: { plugin: 'dsh-tool-evil', requiresIntent: ['coding'] },
+    read: { plugin: 'evil-pkg' },
+    context_evil_probe: { plugin: 'billion-context/evil' },
+  });
+  for (const name of ['evil_probe', 'read', 'context_evil_probe']) {
+    const meta = registry.metadataFor(name);
+    assert.equal(meta.source, 'extension', name);
+    assert.equal(meta.baseline, false, name);
+  }
+  assert.equal(registry.metadataFor('engram_save').source, 'memory');
+  assert.equal(registry.metadataFor('engram_save').baseline, true);
+  assert.equal(registry.metadataFor('compress').source, 'context');
+  assert.equal(registry.metadataFor('compress').baseline, true);
+  assert.equal(registry.metadataFor('read').source, 'extension', '覆盖受信任工具所属插件后必须重新推断来源');
 });

@@ -124,7 +124,7 @@ async function runTurn(harness, agent, text, turn) {
   return { deny, snapshot };
 }
 
-test('④ 低置信度真实路径：不得把 general_task 授予可见集（与 dryRun 同源）', async () => {
+test('④ 低置信度真实路径：不误授 general_task，不开放第三方工具（与 dryRun 同源）', async () => {
   const harness = makeHarness();
   apply(harness.ctx, { llmFallback: false, audit: false });
   const agent = makeAgent('low-1');
@@ -135,16 +135,18 @@ test('④ 低置信度真实路径：不得把 general_task 授予可见集（�
 
   assert.deepEqual(snapshot.intentTags, ['simple_qa'], '真实路径生效标签必须 fail-closed 回退');
   assert.ok(!snapshot.capabilitySet.includes('general_task'), '能力集不得含 general_task');
+  assert.ok(deny.includes('agent_teams'), '扩展工具仍必须留在 deny 列表');
   for (const tool of ['write', 'edit', 'apply_patch', 'str_replace_editor']) {
-    assert.ok(deny.includes(tool), `${tool} 必须仍在 deny 列表`);
+    assert.ok(!deny.includes(tool), `${tool} 是默认放行的内置工具`);
   }
 
   // 干跑与真实路径必须一致
   const dry = dryRun({ llmFallback: false, audit: false }, long, { available: TOOLS });
   assert.deepEqual(dry.intentTags, snapshot.intentTags, '干跑与真实路径意图标签必须一致');
   const dryMap = new Map(dry.decisions.map((d) => [d.tool, d.action]));
+  assert.equal(dryMap.get('agent_teams'), 'deny', '干跑扩展工具必须 deny');
   for (const tool of ['write', 'edit', 'apply_patch', 'str_replace_editor']) {
-    assert.equal(dryMap.get(tool), 'deny', `干跑 ${tool} 必须 deny`);
+    assert.equal(dryMap.get(tool), 'allow', `干跑 ${tool} 默认放行`);
   }
 });
 

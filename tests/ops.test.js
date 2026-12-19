@@ -22,10 +22,13 @@ test('dryRun 预测意图、场景预算与审批模式', () => {
   assert.equal(map.read.action, 'allow');
   assert.equal(map.agent_teams.action, 'deny');
 
-  const run2 = dryRun(config, '你好', { registry, available: ['read', 'write', 'schedule_create'] });
+  const run2 = dryRun(config, '你好', { registry, available: ['read', 'write', 'schedule_create', 'agent_teams'] });
   assert.equal(run2.scenario, 'default');
   assert.equal(run2.budget.maxCalls, 2);
-  assert.equal(run2.decisions.find((d) => d.tool === 'write').action, 'deny');
+  const run2Map = Object.fromEntries(run2.decisions.map((d) => [d.tool, d]));
+  assert.equal(run2Map.write.action, 'allow');
+  assert.equal(run2Map.write.rule, 'baseline-allow');
+  assert.equal(run2Map.agent_teams.action, 'deny');
 });
 
 test('dryRun 对 requiresApproval 工具在 ask/deny 模式返回正确动作', () => {

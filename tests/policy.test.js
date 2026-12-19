@@ -12,11 +12,14 @@ import {
 
 const registry = createRegistry();
 
-test('简单问答不开放高成本工具', () => {
+test('简单问答默认放行内置与上下文工具，不开放无关第三方工具', () => {
   const allowed = allowedTools(['simple_qa'], '你好', { registry });
   assert.ok(allowed.includes('read'));
+  assert.ok(allowed.includes('bash'));
+  assert.ok(allowed.includes('compress'));
+  assert.ok(allowed.includes('engram_save'));
   assert.ok(!allowed.includes('agent_teams'));
-  assert.ok(!allowed.includes('bash'));
+  assert.ok(!allowed.includes('cua'));
   const decision = evaluateTool('agent_teams', ['simple_qa'], '你好', { registry });
   assert.equal(decision.allowed, false);
 });
@@ -158,4 +161,34 @@ test('批2：可见工具预算感知包含已用配额与会话预算', () => {
     sessionQuota: { maxCalls: 1, maxTokens: 100000, usedCalls: 1, usedTokens: 0 },
   });
   assert.ok(!session.includes('write'), '会话预算用尽时工具不可见');
+});
+
+test('常用工具无需命中意图即可放行，但显式禁用、预算和其他插件仍受约束', () => {
+  for (const name of ['read', 'write', 'apply_patch', 'bash', 'compress', 'engram_save']) {
+    const decision = evaluateTool(name, ['simple_qa'], '你好', { registry });
+    assert.equal(decision.allowed, true, name);
+    assert.equal(decision.rule, 'baseline-allow', name);
+  }
+  for (const name of ['cua', 'agent_teams', 'x_search', 'read_page']) {
+    const decision = evaluateTool(name, ['simple_qa'], '你好', { registry });
+    assert.equal(decision.allowed, false, name);
+  }
+  assert.equal(evaluateTool('agent_teams', ['coding'], '修复代码', { registry }).allowed, false, '编码意图也不能开放无关插件');
+  assert.equal(evaluateTool('cua', ['coding'], '修复代码', { registry }).allowed, true, '桌面操作仅在编码任务需要时开放');
+  assert.equal(evaluateTool('read', ['simple_qa'], '你好', { registry, config: { denyTools: ['read'] } }).rule, 'tool-deny');
+  assert.equal(evaluateTool('compress', ['simple_qa'], '你好', { registry, config: { denyPlugins: ['billion-context'] } }).rule, 'plugin-deny');
+  assert.equal(evaluateTool('plugin_manager', ['simple_qa'], '你好', { registry }).allowed, false, '管理类内置工具不免意图匹配');
+
+  const exhausted = resolveVisibleTools({
+    capabilitySet: ['simple_qa'],
+    messages: '你好',
+    registry,
+    available: ['read', 'compress', 'engram_save'],
+    quota: { maxCalls: 1, maxTokens: 100000, usedCalls: 1, usedTokens: 0 },
+  });
+  assert.deepEqual(exhausted, [], '默认放行不能绕过节流预算');
+
+  const scheduled = registry.metadataFor('schedule_create');
+  assert.equal(scheduled.baseline, true);
+  assert.equal(scheduled.requiresApproval, true, '内置高风险工具仍保留独立的审批要求');
 });

@@ -37,6 +37,7 @@ import { createAudit } from './lib/audit.js';
 import { diagnoseCompatDetailed } from './lib/compat.js';
 import { normalizeConfig, validateConfig, effectiveForIntent } from './lib/config.js';
 import { dryRun, statusSnapshot, predictLlmFallback } from './lib/ops.js';
+import { createUiHandler, UI_ROUTE_PREFIX } from './lib/ui-routes.js';
 import { discoverUnknownTools } from './lib/discovery.js';
 import { consultEnhancedBackend } from './lib/backends.js';
 import { checkToolParameters } from './lib/paramguard.js';
@@ -244,6 +245,15 @@ export function apply(ctx, rawConfig = {}) {
 
   function auditEvent(state, event, extra = {}) {
     if (config.audit === false) return;
+    const toolMeta = typeof extra.tool === 'string' ? registry.metadataFor(extra.tool) : null;
+    const attribution = toolMeta?.registered
+      ? {
+          tool: extra.tool,
+          plugin: toolMeta.plugin,
+          source: toolMeta.source,
+          baseline: toolMeta.baseline,
+        }
+      : {};
     const entry = {
       session_id: state?.sessionId ?? null,
       turn: state?.turn ?? null,
@@ -258,6 +268,7 @@ export function apply(ctx, rawConfig = {}) {
       exposed_tools: state ? [...state.offered].filter((n) => state.allowedTools.has(n)) : undefined,
       budget_remaining: state?.quota ? remaining(state.quota) : undefined,
       session_budget_remaining: state?.sessionQuota ? remaining(state.sessionQuota) : undefined,
+      ...attribution,
       ...extra,
     };
     void audit.record(entry);
@@ -1124,10 +1135,12 @@ export function apply(ctx, rawConfig = {}) {
         state.lastProposal = proposal;
         if (state.context) state.context = { ...state.context, proposal };
       }
-      // 逃生口是用户的显式权利，跳过能力校验；配置类放行仍需受 capabilitySet 约束。
+      // 逃生口是用户的显式权利；默认放行的受信任来源已经过策略判断，不应再因缺少
+      // “多 Agent / 自动化”等意图标签而在审批后被二次拦截；其他放行仍受能力约束。
       const escapeGrant = state?.visibleReasons?.[toolName]?.rule === 'escape';
+      const baselineGrant = state?.visibleReasons?.[toolName]?.rule === 'baseline-allow';
       const capabilitySet = state
-        ? [...state.capabilitySet, ...(escapeGrant ? (meta.requiresIntent ?? []) : [])]
+        ? [...state.capabilitySet, ...(escapeGrant || baselineGrant ? (meta.requiresIntent ?? []) : [])]
         : ['simple_qa'];
       const evaluation = evaluateProposal(proposal, {
         config,
@@ -1363,12 +1376,13 @@ export function apply(ctx, rawConfig = {}) {
       const allowed = state.allowedTools.has(toolName);
       const rule = state.visibleReasons?.[toolName]?.rule;
       const escapeGrant = rule === 'escape';
+      const baselineGrant = rule === 'baseline-allow';
       const required = Array.isArray(meta.requiresIntent) ? meta.requiresIntent : [];
       const capabilitySet = state.capabilitySet ?? [];
       // 当前流程数学不可达（allowedTools 与 capabilitySet 同源 + normalizeTags 只删不增），
       // 保留能力校验为上游变更防御；warn 分支仅作灰度回滚。
       const capabilityCheck = checkCapabilityGuard([toolName], capabilitySet, config.capabilityGuard, registry);
-      const capabilityOk = escapeGrant || capabilityCheck.ok;
+      const capabilityOk = escapeGrant || baselineGrant || capabilityCheck.ok;
       const deniedReason = !allowed
         ? `工具 ${toolName} 不在本轮允许列表中`
         : capabilityCheck.reason || `工具 ${toolName} 需要能力 [${required.join(', ')}]，当前能力集 [${capabilitySet.join(', ')}]`;
@@ -1383,7 +1397,7 @@ export function apply(ctx, rawConfig = {}) {
         });
         return { reason: `工具 ${toolName} 未被本轮策略允许，调用被拒绝。`, info: { name: 'ToolAccessError', code: 'TOOL_NOT_ALLOWED' } };
       }
-      if (!escapeGrant && capabilityCheck.decision === 'warn') {
+      if (!escapeGrant && !baselineGrant && capabilityCheck.decision === 'warn') {
         auditEvent(state, 'guard', {
           decision: 'warn',
           reason: capabilityCheck.reason,
@@ -1584,6 +1598,33 @@ export function apply(ctx, rawConfig = {}) {
     }
   } catch (error) {
     try { logger.warn?.('[tools-access] status 命令注册失败：' + (error?.message ?? String(error))); } catch { /* 忽略日志异常 */ }
+  }
+
+  // Web 控制台只读数据面。webServer 是可选服务：CLI / headless 环境不注入也能正常工作。
+  // 路由显式要求已认证访问，不把会话意图、工具目录或审计快照暴露给匿名请求。
+  try {
+    const registerWebConsole = (webCtx) => {
+      const webServer = webCtx?.webServer ?? getService('webServer');
+      if (!webServer || typeof webServer.register !== 'function') return;
+      const handler = createUiHandler({
+        config,
+        registry,
+        states,
+        audit,
+        version: '0.1.3',
+        logger,
+      });
+      webCtx.effect(() => webServer.register({
+        kind: 'prefix',
+        path: UI_ROUTE_PREFIX,
+        handler,
+        auth: 'required',
+      }), 'tools-access: read-only console routes');
+    };
+    if (typeof ctx.inject === 'function') ctx.inject(['webServer'], registerWebConsole);
+    else if (typeof ctx.on === 'function') ctx.on('ready', () => registerWebConsole(ctx));
+  } catch (error) {
+    try { logger.warn?.('[tools-access] 控制台只读接口注册失败：' + (error?.message ?? String(error))); } catch { /* 忽略日志异常 */ }
   }
 }
 
