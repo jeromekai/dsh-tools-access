@@ -299,3 +299,101 @@ test('控制台样式：跟随嵌入容器自适应，不被宿主主题与窗�
   assert.match(source, /--ta-bg:#0d1315/);
   assert.match(source, /clamp\(18px,2\.5cqw,32px\) clamp\(15px,2\.7cqw,38px\)/);
 });
+
+test('总览首屏：先说明插件启用、常用工具授权和四步调用判断', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  const required = [
+    '使用前须知',
+    '插件启用，不等于模型可以随意调用',
+    '启用只代表工具完成注册。',
+    'AI 只能在当前会话开放的范围内选择工具，第三方插件的工具不会因插件启用就自动可用。',
+    '常用工具是否还需授权？',
+    '只跳过“先猜中任务意图”这一步',
+    '常用工具只跳过任务意图判断，仍受会话可见范围与来源约束。',
+    '高风险操作仍需你批准',
+    '本轮可见清单',
+    '显式拒绝与审批',
+    '参数、预算与额度',
+    '执行前最终校验',
+  ];
+  for (const copy of required) assert.ok(source.includes(copy), '总览头部缺少文案：' + copy);
+  assert.doesNotMatch(source, /插件默认启用，不等于可以随意调用/);
+  assert.match(source, /h\('div', \{ className: 'ta-view ta-anim' \},\s*h\(RuleBanner\),\s*h\(StatCards/);
+  assert.match(source, /function RuleBanner\(\) \{\s*const steps = \[[\s\S]*?num: '04'[\s\S]*?\n      \];/);
+  assert.match(source, /label: \(\) => '工具使用'/);
+  assert.ok(source.includes('这项操作需要你批准后才会执行。'));
+  assert.ok(source.includes('这个工具的来源尚未确认，默认不开放。'));
+  assert.ok(source.includes('能力 / 使用场景，当前会话没有开放。'));
+  assert.ok(source.includes("属于常用工具，默认通过任务判断；高风险操作仍需你批准。"));
+});
+
+/** 从真实 client.js 取出标题解析函数，直接验证与宿主一致的显示规则。 */
+function loadSessionTitleHelpers() {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  const start = source.indexOf('    function shortId(value) {');
+  const end = source.indexOf('    function initials(value) {');
+  assert.ok(start > 0 && end > start, 'client.js 中应能找到 shortId 与 sessionTitleOf');
+  const snippet = source.slice(start, end);
+  return new Function(snippet + '\nreturn { sessionTitleOf, shortId };')();
+}
+
+test('会话标题：与左侧栏同规则，空白、未命名、缺失时正确回退', () => {
+  const { sessionTitleOf, shortId } = loadSessionTitleHelpers();
+  const id = 'session-861e69e2-feae-429b-989e-ebf4e5e9a9ab';
+  const titles = {
+    'session-live': { id: 'session-live', blank: false, title: '修复会话标题' },
+    'session-spaced': { id: 'session-spaced', blank: false, title: '  带空格标题  ' },
+    'session-untitled': { id: 'session-untitled', blank: false, title: '   ' },
+    'session-legacy': { id: 'session-legacy', blank: false },
+    'session-blank': { id: 'session-blank', blank: true, title: '草稿标题' },
+    [id]: { id, blank: false, title: '长会话标题' },
+  };
+  assert.equal(sessionTitleOf('session-live', titles), '修复会话标题');
+  assert.equal(sessionTitleOf('session-spaced', titles), '带空格标题');
+  assert.equal(sessionTitleOf('session-untitled', titles), '未命名');
+  assert.equal(sessionTitleOf('session-legacy', titles), '未命名');
+  assert.equal(sessionTitleOf('session-blank', titles), '新会话');
+  assert.equal(sessionTitleOf(id, titles), '长会话标题');
+  assert.equal(sessionTitleOf('session-gone-from-list', titles), shortId('session-gone-from-list'));
+  assert.equal(sessionTitleOf(id, null), shortId(id));
+  assert.equal(sessionTitleOf('__proto__', titles), '__proto__');
+});
+
+test('会话标题：控制台所有会话显示点与服务端原始值保持边界', () => {
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
+  assert.match(source, /function AccessConsoleWithSessions\(\{ useSessions \}\) \{\s*const sessionTitles = useSessions\(selectSessionTitles\);/);
+  assert.match(source, /function selectSessionTitles\(state\) \{\s*return state && state\.byId \? state\.byId : EMPTY_SESSION_TITLES;/);
+  assert.match(source, /function AccessConsole\(props\) \{\s*const useSessions = props && typeof props\.useSessions === 'function' \? props\.useSessions : null;/);
+  assert.match(source, /h\(AccessConsoleWithSessions, \{ useSessions \}\)\s*:\s*h\(AccessConsoleBody, \{ sessionTitles: EMPTY_SESSION_TITLES \}\)/);
+
+  const fromSession = [
+    'const title = sessionTitleOf(session.id, sessionTitles);',
+    "title: '切换到会话 ' + title",
+    "h('span', { className: 'ta-session-title', title }, title),",
+    'const title = session ? sessionTitleOf(session.id, sessionTitles) : \'\';',
+    "sessionTitleOf(item.id, sessionTitles) + ' · ' + (item.scenario || '默认场景')",
+    'const sessionTitle = sessionAvailable ? sessionTitleOf(session.id, sessionTitles) : \'\';',
+    "sessionAvailable ? sessionTitle + ' · 会复制它的任务、可用工具和剩余额度' : '当前没有可用的活跃会话'",
+    "const contextTitle = result && result.contextSessionId ? sessionTitleOf(result.contextSessionId, sessionTitles) : '';",
+    "h('span', { className: 'ta-meta-pill', title: contextTitle }, '借用会话 ', h('span', { className: 'ta-session-title' }, contextTitle))",
+    'const title = sessionTitleOf(value, sessionTitles);',
+    "return h('span', { className: 'ta-session-title', title }, title);",
+    "entry.session_id ? sessionTitleOf(entry.session_id, sessionTitles) : ''",
+    'renderAuditValue(key, value, sessionTitles)',
+    '}, [entries, group, query, sessionTitles]);',
+  ];
+  for (const snippet of fromSession) assert.ok(source.includes(snippet), '会话标题显示点缺失：' + snippet);
+
+  // 人读标签不再截断会话 ID；原始 ID 只保留给选择值、key、请求上下文与脱敏原始 JSON。
+  assert.doesNotMatch(source, /shortId\(session\.id\)/);
+  assert.doesNotMatch(source, /shortId\(item\.id\)/);
+  assert.doesNotMatch(source, /shortId\(result\.contextSessionId\)/);
+  assert.doesNotMatch(source, /shortId\(value\)\);/);
+  assert.doesNotMatch(source, /title: session\.id/);
+  assert.doesNotMatch(source, /title: result\.contextSessionId/);
+  assert.doesNotMatch(source, /title: String\(value\) \}, shortId/);
+  assert.match(source, /h\('option', \{ key: item\.id, value: item\.id \},/);
+  assert.match(source, /onClick: \(\) => onSelect\(session\.id\)/);
+  assert.match(source, /body: JSON\.stringify\(\{ message: input, sessionId: appliesContext \? session\.id : '' \}\)/);
+  assert.match(source, /JSON\.stringify\(selectedEntry, null, 2\)/);
+});

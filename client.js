@@ -146,7 +146,7 @@ window.__ModuleLoader__.load({
 .ta-avatar{display:grid;place-items:center;flex:0 0 auto;width:35px;height:35px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-accent)) 25%,transparent);border-radius:11px;background:color-mix(in srgb,var(--accent,var(--ta-accent)) 13%,var(--ta-surface-2));color:color-mix(in srgb,var(--accent,var(--ta-accent)) 78%,var(--ta-text));font-family:var(--ta-mono);font-size:11px;font-weight:700;letter-spacing:-.02em}
 .ta-session-main{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
 .ta-session-top{display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px;min-width:0}
-.ta-session-id{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-family:var(--ta-mono);font-size:11.5px;font-weight:600}
+.ta-session-title{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-family:inherit;font-size:12.5px;font-weight:650;line-height:1.35}
 .ta-session-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;color:var(--ta-muted);font-size:10.5px;line-height:1.45}
 .ta-session-meta span+span::before{content:"·";margin-right:8px;opacity:.65}
 .ta-session-tags{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:1px}
@@ -169,7 +169,7 @@ window.__ModuleLoader__.load({
 .ta-focus-id{display:flex;align-items:center;gap:10px;margin-bottom:15px;min-width:0}
 .ta-focus-id .ta-avatar{width:39px;height:39px;border-radius:12px;font-size:12px}
 .ta-focus-id-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.ta-focus-id-copy code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-family:var(--ta-mono);font-size:12px;font-weight:600}
+.ta-focus-id-copy .ta-session-title{font-size:14px;font-weight:680}
 .ta-focus-id-copy small{color:var(--ta-muted);font-size:10px}
 .ta-focus-body{display:flex;flex-direction:column;gap:13px}
 .ta-focus-section{min-width:0}
@@ -215,17 +215,30 @@ window.__ModuleLoader__.load({
 .ta-source-legend .ta-risk-item{padding:8px 7px}
 .ta-source-legend .ta-risk-item small{font-size:9.5px;gap:4px;white-space:nowrap}
 
-.ta-rule-banner{display:grid;grid-template-columns:minmax(240px,.82fr) minmax(0,1.55fr);align-items:center;gap:18px;padding:17px 19px;border-color:rgba(36,203,169,.23);background:linear-gradient(118deg,color-mix(in srgb,var(--ta-accent) 8%,var(--ta-surface)),var(--ta-surface) 48%,color-mix(in srgb,var(--ta-blue) 5%,var(--ta-surface)));box-shadow:0 14px 34px rgba(0,8,10,.12);overflow:hidden}
-.ta-rule-lead{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.ta-rule-banner{position:relative;display:grid;grid-template-columns:minmax(0,1.22fr) minmax(300px,.78fr);gap:13px 22px;padding:18px 22px 16px;border-color:rgba(36,203,169,.23);background:linear-gradient(118deg,color-mix(in srgb,var(--ta-accent) 8%,var(--ta-surface)),var(--ta-surface) 48%,color-mix(in srgb,var(--ta-blue) 5%,var(--ta-surface)));box-shadow:0 14px 34px rgba(0,8,10,.12);overflow:hidden}
+.ta-rule-banner::after{content:"";position:absolute;z-index:0;top:-150px;right:-70px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ta-accent) 11%,transparent),transparent 68%);pointer-events:none}
+.ta-rule-lead{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .ta-rule-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border:1px solid rgba(36,203,169,.24);border-radius:999px;background:rgba(36,203,169,.075);color:var(--ta-accent);font-size:9.5px;font-weight:700;letter-spacing:.06em;line-height:1.6}
-.ta-rule-title{margin:0;color:var(--ta-text);font-size:16px;font-weight:720;line-height:1.45;letter-spacing:-.012em}
-.ta-rule-desc{margin:0;color:var(--ta-muted);font-size:11px;line-height:1.65}
-.ta-rule-points{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
-.ta-rule-point{display:flex;align-items:flex-start;gap:7px;min-width:0;padding:9px 9px;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--ta-border));border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 60%,transparent)}
-.ta-rule-point-icon{display:grid;place-items:center;flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.ta-rule-title{margin:0;color:var(--ta-text);font-size:clamp(19px,1.65cqw,23px);font-weight:740;line-height:1.35;letter-spacing:-.016em}
+.ta-rule-desc{margin:0;color:var(--ta-muted);font-size:12.5px;line-height:1.7}
+.ta-rule-desc strong{color:var(--ta-text);font-weight:650}
+.ta-rule-common{position:relative;z-index:1;align-self:center;min-width:0;padding:10px 14px 11px;border:1px solid color-mix(in srgb,var(--ta-amber) 24%,var(--ta-border));border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--ta-amber) 6%,var(--ta-surface-2)),color-mix(in srgb,var(--ta-surface-2) 58%,transparent))}
+.ta-rule-common-head{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px}
+.ta-rule-common-icon{display:grid;place-items:center;flex:0 0 auto;width:25px;height:25px;border-radius:8px;background:color-mix(in srgb,var(--ta-amber) 13%,transparent);color:var(--ta-amber)}
+.ta-rule-common-title{margin:0;color:var(--ta-text);font-size:13px;font-weight:700;line-height:1.5}
+.ta-rule-common-verdict{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid color-mix(in srgb,var(--ta-accent) 28%,transparent);border-radius:999px;background:color-mix(in srgb,var(--ta-accent) 9%,transparent);color:var(--ta-accent);font-size:10.5px;font-weight:700;line-height:1.65;white-space:nowrap}
+.ta-rule-common-text{margin:6px 0 0;color:var(--ta-muted);font-size:12px;line-height:1.75}
+.ta-rule-common-text strong{color:var(--ta-text);font-weight:660}
+.ta-rule-checks{position:relative;z-index:1;grid-column:1/-1;min-width:0;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--ta-border) 72%,transparent)}
+.ta-rule-checks-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;margin-bottom:8px}
+.ta-rule-checks-title{color:var(--ta-text);font-size:12px;font-weight:700;line-height:1.5}
+.ta-rule-checks-note{color:var(--ta-muted);font-size:11px;line-height:1.5}
+.ta-rule-points{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;margin:0;padding:0;list-style:none}
+.ta-rule-point{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:9px 11px;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--ta-border));border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 58%,transparent)}
+.ta-rule-step{display:grid;place-items:center;flex:0 0 auto;width:26px;height:26px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-family:var(--ta-mono);font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .ta-rule-point-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ta-rule-point strong{color:var(--ta-text);font-size:11px;font-weight:680;line-height:1.5}
-.ta-rule-point span{color:var(--ta-muted);font-size:9.5px;line-height:1.55}
+.ta-rule-point strong{color:var(--ta-text);font-size:12px;font-weight:680;line-height:1.5}
+.ta-rule-point p{margin:0;color:var(--ta-muted);font-size:11.5px;line-height:1.68}
 
 .ta-owner-line{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px 5px;min-width:0;max-width:100%;color:var(--ta-muted);font-size:9.5px;line-height:1.5}
 .ta-owner-source{display:inline-flex;align-items:center;gap:4px;color:color-mix(in srgb,var(--accent) 70%,var(--ta-text));font-weight:650;white-space:nowrap}
@@ -337,6 +350,7 @@ window.__ModuleLoader__.load({
 .ta-result-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:11px 0 0}
 .ta-meta-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:1px solid var(--ta-border);border-radius:7px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent);color:var(--ta-muted);font-size:10px;line-height:1.5;white-space:nowrap}
 .ta-meta-pill code{color:var(--ta-text);font-family:var(--ta-mono);font-size:10px}
+.ta-meta-pill .ta-session-title{max-width:260px;font-size:10.5px;font-weight:600}
 .ta-result-rule{margin-top:10px;padding:9px 10px;border:1px solid var(--ta-border);border-radius:10px;background:color-mix(in srgb,var(--ta-surface-2) 55%,transparent);color:var(--ta-muted);font-size:11px;line-height:1.65;overflow-wrap:anywhere}
 .ta-result-rule strong{color:var(--ta-text);font-weight:650}
 .ta-result-caps{margin-top:12px}
@@ -372,6 +386,7 @@ window.__ModuleLoader__.load({
 .ta-kv dt{color:var(--ta-muted)}
 .ta-kv dd{min-width:0;margin:0;color:var(--ta-text);overflow-wrap:anywhere}
 .ta-kv code{color:var(--ta-text);font-family:var(--ta-mono);font-size:10.5px}
+.ta-kv .ta-session-title{white-space:normal;overflow-wrap:anywhere;font-size:11.5px;font-weight:600}
 .ta-attribution-card{display:flex;align-items:flex-start;gap:11px;margin-top:13px;padding:12px 13px;border:1px solid rgba(36,203,169,.22);border-radius:13px;background:linear-gradient(125deg,rgba(36,203,169,.085),color-mix(in srgb,var(--ta-surface-2) 62%,transparent))}
 .ta-attribution-icon{display:grid;place-items:center;flex:0 0 auto;width:35px;height:35px;border:1px solid rgba(36,203,169,.25);border-radius:11px;background:rgba(36,203,169,.12);color:var(--ta-accent)}
 .ta-attribution-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
@@ -409,7 +424,9 @@ window.__ModuleLoader__.load({
   .ta-overview-grid,.ta-audit-layout{grid-template-columns:minmax(0,1fr)}
   .ta-overview-grid .ta-column:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .ta-overview-grid .ta-column:last-child>.ta-card:first-child{grid-column:1/-1}
-  .ta-rule-banner{grid-template-columns:minmax(0,1fr)}
+  .ta-rule-banner{gap:13px 18px;padding:18px 18px 16px}
+  .ta-rule-title{font-size:20px}
+  .ta-rule-points{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ta-audit-detail{position:static}
   .ta-audit-list-scroll{max-height:520px}
   .ta-sim-grid{grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr)}
@@ -417,7 +434,8 @@ window.__ModuleLoader__.load({
 @container ta (max-width:800px){
   .ta-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ta-stat{min-height:132px}
-  .ta-rule-points{grid-template-columns:minmax(0,1fr)}
+  .ta-rule-banner{grid-template-columns:minmax(0,1fr);gap:13px}
+  .ta-rule-common{align-self:stretch}
   .ta-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ta-context-grid>.ta-context-quota{grid-column:1/-1}
   .ta-sim-grid{grid-template-columns:minmax(0,1fr)}
@@ -472,6 +490,8 @@ window.__ModuleLoader__.load({
   .ta-stat-label{font-size:10.5px}
   .ta-stat-icon{width:29px;height:29px}
   .ta-stat-note{font-size:10px}
+  .ta-rule-title{font-size:18.5px}
+  .ta-rule-common{padding:10px 12px}
   .ta-tab{padding:7px 5px;font-size:11px;gap:4px}
   .ta-tab-count{display:none}
   .ta-risk-legend{gap:5px}
@@ -698,17 +718,50 @@ window.__ModuleLoader__.load({
       return RULE_LABELS[rule] || String(rule || '');
     }
 
-    function decisionReason(decision) {
-      const rule = decision && decision.rule;
-      if (rule === 'baseline-allow') return '属于常用工具（内置、上下文压缩或上下文记忆），默认通过任务判断；高风险操作仍需你批准。';
-      if (/proposal/i.test(String(decision && decision.reason || ''))) {
-        if (rule === 'approval-ask' || rule === 'proposal-ask') return '这项操作需要你批准后才会执行。';
-        if (rule === 'approval-disabled' || rule === 'proposal-approval-disabled') return '这项操作需要你批准，但当前设置不允许询问你，因此不会执行。';
-        if (rule === 'proposal-auto-approve') return '风险较低且额度足够，已自动允许。';
-        if (rule === 'proposal-budget-ask') return '剩余额度不足，需要你确认是否继续。';
-        if (rule === 'proposal-budget-deny') return '剩余额度不足，不能执行。';
+    function neededSceneText(entry) {
+      const reason = String(entry && entry.reason || '');
+      const matched = reason.match(/需要意图 \[([^\]]+)\]/);
+      const tags = matched
+        ? matched[1].split(',').map((item) => item.trim()).filter(Boolean)
+        : (Array.isArray(entry && entry.requiresIntent) ? entry.requiresIntent.filter(Boolean) : []);
+      return tags.map(intentLabel).filter(Boolean).join('、');
+    }
+
+    function plainReason(entry) {
+      if (!entry || typeof entry !== 'object') return '—';
+      const rule = String(entry.rule || entry.code || '');
+      const raw = entry.reason ? String(entry.reason) : '';
+      const owner = ownerOf(entry);
+      const action = entry.action || entry.decision;
+      if (rule === 'baseline-allow' || (owner.baseline && (action === 'allow' || action === 'ok') && /默认放行|受信任来源|常用工具/.test(raw))) {
+        const who = owner.source === 'context' || owner.source === 'memory'
+          ? owner.sourceLabel
+          : (owner.source === 'builtin' ? (owner.pluginLabel || 'DSH 内置工具') : '该工具');
+        return who + '属于常用工具，默认通过任务判断；高风险操作仍需你批准。';
       }
-      return decision && decision.reason ? String(decision.reason) : '—';
+      if (rule === 'approval-ask' || rule === 'approval-mode' || rule === 'proposal-ask') {
+        return '这项操作需要你批准后才会执行。';
+      }
+      if (rule === 'approval-disabled' || rule === 'proposal-approval-disabled') {
+        return '这项操作需要你批准，但当前设置不允许询问你，因此不会执行。';
+      }
+      if (rule === 'proposal-auto-approve') return '风险较低且额度足够，已自动允许。';
+      if (rule === 'proposal-budget-ask') return '剩余额度不足，需要你确认是否继续。';
+      if (rule === 'proposal-budget-deny' || rule === 'budget-not-allowed') return '剩余额度不足，不能执行。';
+      if ((rule === 'capability_mismatch' || /未授予所需能力/.test(raw) || /需要意图/.test(raw) || (rule === 'intent' && action !== 'allow' && action !== 'ok'))) {
+        const needed = neededSceneText(entry);
+        return needed
+          ? '需要' + needed + '能力 / 使用场景，当前会话没有开放。'
+          : '需要相应能力 / 使用场景，当前会话没有开放。';
+      }
+      if (rule === 'unknown-deny' || (owner.source === 'unknown' && (action === 'deny' || /未登记/.test(raw)))) {
+        return '这个工具的来源尚未确认，默认不开放。';
+      }
+      return raw || '—';
+    }
+
+    function decisionReason(decision) {
+      return plainReason(decision);
     }
 
     function OwnerLine({ item, className = '' }) {
@@ -757,6 +810,22 @@ window.__ModuleLoader__.load({
     function shortId(value) {
       const text = String(value || 'unknown');
       return text.length > 19 ? text.slice(0, 9) + '…' + text.slice(-7) : text;
+    }
+
+    const EMPTY_SESSION_TITLES = Object.freeze({});
+
+    /**
+     * 会话在界面上的称呼，与宿主左侧会话列表保持一致：空白会话显示“新会话”，
+     * 没有标题的显示“未命名”；宿主列表里查不到（如历史调用记录）时回退到短 ID。
+     */
+    function sessionTitleOf(id, sessionTitles) {
+      const summary = sessionTitles && id && Object.prototype.hasOwnProperty.call(sessionTitles, id)
+        ? sessionTitles[id]
+        : null;
+      if (!summary) return shortId(id);
+      if (summary.blank) return '新会话';
+      const title = typeof summary.title === 'string' ? summary.title.trim() : '';
+      return title || '未命名';
     }
 
     function initials(value) {
@@ -817,10 +886,10 @@ window.__ModuleLoader__.load({
     }
 
     function auditSummary(entry) {
-      if (entry.reason) return clip(entry.reason, 125);
+      if (entry.reason) return clip(plainReason(entry), 125);
       if (entry.user_input_summary) return '请求 · ' + clip(entry.user_input_summary, 115);
-      if (entry.deny_reason) return clip(entry.deny_reason, 125);
-      if (entry.rule) return '规则 · ' + entry.rule;
+      if (entry.deny_reason) return clip(plainReason({ ...entry, reason: entry.deny_reason }), 125);
+      if (entry.rule) return '规则 · ' + ruleLabel(entry.rule);
       return entry.tool ? clip(entry.tool, 125) : '—';
     }
 
@@ -934,7 +1003,7 @@ window.__ModuleLoader__.load({
             deny.tool ? h('code', { className: 'ta-code' }, deny.tool) : null,
             h(Badge, { tone: meta.tone }, meta.label)
           ),
-          h('div', { className: 'ta-alert-reason' }, deny.reason || '这次调用没有通过当前的安全规则。')
+          h('div', { className: 'ta-alert-reason' }, deny.reason || deny.code ? plainReason(deny) : '这次调用没有通过当前的安全规则。')
         )
       );
     }
@@ -1009,7 +1078,7 @@ window.__ModuleLoader__.load({
       )));
     }
 
-    function SessionsCard({ sessions, selected, onSelect, now }) {
+    function SessionsCard({ sessions, selected, onSelect, now, sessionTitles }) {
       return h('section', { className: 'ta-card' },
         h('div', { className: 'ta-card-head' },
           h('div', null,
@@ -1023,6 +1092,7 @@ window.__ModuleLoader__.load({
           ...sessions.map((session, index) => {
             const isActive = Boolean(selected && selected.id === session.id);
             const tags = Array.isArray(session.intentTags) ? session.intentTags : [];
+            const title = sessionTitleOf(session.id, sessionTitles);
             return h('button', {
               key: session.id,
               type: 'button',
@@ -1030,12 +1100,12 @@ window.__ModuleLoader__.load({
               className: 'ta-session',
               'aria-current': isActive ? 'true' : undefined,
               onClick: () => onSelect(session.id),
-              title: '切换到会话 ' + session.id
+              title: '切换到会话 ' + title
             },
               h(Avatar, { id: session.id, index }),
               h('span', { className: 'ta-session-main' },
                 h('span', { className: 'ta-session-top' },
-                  h('code', { className: 'ta-session-id', title: session.id }, shortId(session.id)),
+                  h('span', { className: 'ta-session-title', title }, title),
                   session.isRestricted ? h(Badge, { tone: 'blue' }, '范围受限') : null
                 ),
                 h('span', { className: 'ta-session-meta' },
@@ -1062,8 +1132,9 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function FocusCard({ session, sessions, onExplore, onSimulate, now }) {
+    function FocusCard({ session, sessions, onExplore, onSimulate, now, sessionTitles }) {
       const index = session ? sessions.findIndex((item) => item.id === session.id) : -1;
+      const title = session ? sessionTitleOf(session.id, sessionTitles) : '';
       const notes = [];
       if (session?.lastDeny) notes.push(h(DenyNote, { key: 'deny', deny: session.lastDeny }));
       if (session?.lastProposal && !session.lastDeny) {
@@ -1092,7 +1163,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ta-focus-id' },
             h(Avatar, { id: session.id, index }),
             h('div', { className: 'ta-focus-id-copy' },
-              h('code', { title: session.id }, shortId(session.id)),
+              h('span', { className: 'ta-session-title', title }, title),
               h('small', null, '当前可用 ' + session.allowedCount + ' / ' + session.offeredCount + ' 个工具 · ' + timeAgo(session.lastActivityAt, now))
             ),
             h('span', { className: 'ta-chip ta-accent-blue', title: session.scenario || '默认场景' }, session.scenario || '默认场景')
@@ -1179,33 +1250,57 @@ window.__ModuleLoader__.load({
     }
 
     function RuleBanner() {
-      const points = [
-        { tone: 'teal', icon: 'check', title: '常用工具默认放行', text: '内置、上下文压缩、上下文记忆无需先匹配任务；高风险操作仍会请你批准。' },
-        { tone: 'amber', icon: 'lock', title: '其他插件按需放行', text: '第三方插件的工具要符合当前对话；高风险操作还会请你批准。' },
-        { tone: 'blue', icon: 'fileText', title: '每次调用都能查清', text: '记录会写明调用了哪个插件的哪个工具，以及允许或拦截的原因。' }
+      const steps = [
+        { num: '01', tone: 'teal', title: '本轮可见清单', text: '先看工具是否在本轮可见清单内。常用工具只跳过任务意图判断，仍受会话可见范围与来源约束。' },
+        { num: '02', tone: 'amber', title: '显式拒绝与审批', text: '命中显式拒绝规则就拦截；需要你批准的操作，先征得同意才放行。' },
+        { num: '03', tone: 'blue', title: '参数、预算与额度', text: '检查参数守卫是否通过，以及本轮预算、整个会话的剩余额度是否足够。' },
+        { num: '04', tone: 'green', title: '执行前最终校验', text: '真正执行时，再做一次能力校验与最终放行检查。' }
       ];
       return h('section', {
         className: 'ta-card ta-rule-banner',
-        'aria-label': '使用前须知：插件默认启用，不等于默认允许调用工具'
+        'aria-labelledby': 'ta-rule-title'
       },
         h('div', { className: 'ta-rule-lead' },
           h('span', { className: 'ta-rule-tag' }, h(Icon, { name: 'shieldCheck', size: 12 }), '使用前须知'),
-          h('h2', { className: 'ta-rule-title' }, '插件默认启用，不等于可以随意调用'),
-          h('p', { className: 'ta-rule-desc' }, '安装插件时通常默认启用，但模型能否使用它提供的工具，还要看下面这些规则。')
+          h('h2', { id: 'ta-rule-title', className: 'ta-rule-title' }, '插件启用，不等于模型可以随意调用'),
+          h('p', { className: 'ta-rule-desc' },
+            '启用只代表工具完成注册。',
+            h('strong', null, 'AI 只能在当前会话开放的范围内选择工具，第三方插件的工具不会因插件启用就自动可用。')
+          )
         ),
-        h('div', { className: 'ta-rule-points' },
-          ...points.map((point) => h('div', { className: 'ta-rule-point ' + toneClass(point.tone), key: point.title },
-            h('span', { className: 'ta-rule-point-icon' }, h(Icon, { name: point.icon, size: 14 })),
-            h('div', { className: 'ta-rule-point-copy' },
-              h('strong', null, point.title),
-              h('span', null, point.text)
-            )
-          ))
+        h('div', { className: 'ta-rule-common' },
+          h('div', { className: 'ta-rule-common-head' },
+            h('span', { className: 'ta-rule-common-icon' }, h(Icon, { name: 'unlock', size: 14 })),
+            h('h3', { className: 'ta-rule-common-title' }, '常用工具是否还需授权？'),
+            h('span', { className: 'ta-rule-common-verdict' }, '默认放行，仍需守规则')
+          ),
+          h('p', { className: 'ta-rule-common-text' },
+            '常用工具默认放行，',
+            h('strong', null, '只跳过“先猜中任务意图”这一步'),
+            '。显式拒绝优先；',
+            h('strong', null, '高风险操作仍需你批准'),
+            '。参数守卫、本轮预算、会话额度和当前可见清单继续生效。'
+          )
+        ),
+        h('div', { className: 'ta-rule-checks' },
+          h('div', { className: 'ta-rule-checks-head' },
+            h('span', { className: 'ta-rule-checks-title' }, '一次调用，四步判断'),
+            h('span', { className: 'ta-rule-checks-note' }, '从可见范围到最终放行，按顺序检查')
+          ),
+          h('ol', { className: 'ta-rule-points' },
+            ...steps.map((step) => h('li', { className: 'ta-rule-point ' + toneClass(step.tone), key: step.num },
+              h('span', { className: 'ta-rule-step', 'aria-hidden': true }, step.num),
+              h('div', { className: 'ta-rule-point-copy' },
+                h('strong', null, step.title),
+                h('p', null, step.text)
+              )
+            ))
+          )
         )
       );
     }
 
-    function Overview({ snapshot, session, sessions, onSelectSession, onOpenExplore, onOpenSimulate, onOpenAudit, now }) {
+    function Overview({ snapshot, session, sessions, onSelectSession, onOpenExplore, onOpenSimulate, onOpenAudit, now, sessionTitles }) {
       const recent = snapshot.audit.slice(0, 6);
       const selectedKey = recent.length ? auditKey(recent[0]) : null;
       return h('div', { className: 'ta-view ta-anim' },
@@ -1213,7 +1308,7 @@ window.__ModuleLoader__.load({
         h(StatCards, { snapshot }),
         h('div', { className: 'ta-overview-grid' },
           h('div', { className: 'ta-column' },
-            h(SessionsCard, { sessions, selected: session, onSelect: onSelectSession, now }),
+            h(SessionsCard, { sessions, selected: session, onSelect: onSelectSession, now, sessionTitles }),
             h('section', { className: 'ta-card' },
               h('div', { className: 'ta-card-head' },
                 h('div', null,
@@ -1234,7 +1329,7 @@ window.__ModuleLoader__.load({
             )
           ),
           h('div', { className: 'ta-column' },
-            h(FocusCard, { session, sessions, onExplore: onOpenExplore, onSimulate: onOpenSimulate, now }),
+            h(FocusCard, { session, sessions, onExplore: onOpenExplore, onSimulate: onOpenSimulate, now, sessionTitles }),
             h(PolicyCard, { config: snapshot.config }),
             h(SourceCard, { distribution: snapshot.stats.sourceDistribution, total: snapshot.stats.tools })
           )
@@ -1259,7 +1354,7 @@ window.__ModuleLoader__.load({
       return 'allow';
     }
 
-    function ExploreView({ snapshot, session, sessions, onSelectSession, now }) {
+    function ExploreView({ snapshot, session, sessions, onSelectSession, now, sessionTitles }) {
       const [query, setQuery] = useState('');
       const [status, setStatus] = useState('all');
       const [source, setSource] = useState('all');
@@ -1347,7 +1442,7 @@ window.__ModuleLoader__.load({
                 onChange: (event) => onSelectSession(event.target.value || null),
                 'aria-label': '选择要观察的会话'
               },
-                sessions.length ? sessions.map((item) => h('option', { key: item.id, value: item.id }, shortId(item.id) + ' · ' + (item.scenario || '默认场景') + ' · 可用 ' + item.allowedCount + ' 个工具')) : h('option', { value: '' }, '暂无活跃会话')
+                sessions.length ? sessions.map((item) => h('option', { key: item.id, value: item.id }, sessionTitleOf(item.id, sessionTitles) + ' · ' + (item.scenario || '默认场景') + ' · 可用 ' + item.allowedCount + ' 个工具')) : h('option', { value: '' }, '暂无活跃会话')
               ),
               h(Icon, { name: 'chevronDown', size: 14, className: 'ta-select-chevron' })
             ),
@@ -1476,7 +1571,7 @@ window.__ModuleLoader__.load({
       { title: '查资料', text: '请搜索最新文档并整理关键变化，给出链接。' }
     ];
 
-    function SimulationView({ session }) {
+    function SimulationView({ session, sessionTitles }) {
       const [message, setMessage] = useState('');
       const [useContext, setUseContext] = useState(true);
       const [pending, setPending] = useState(false);
@@ -1484,6 +1579,7 @@ window.__ModuleLoader__.load({
       const [result, setResult] = useState(null);
       const [decisionFilter, setDecisionFilter] = useState('all');
       const sessionAvailable = Boolean(session && session.id);
+      const sessionTitle = sessionAvailable ? sessionTitleOf(session.id, sessionTitles) : '';
       const appliesContext = Boolean(useContext && sessionAvailable);
 
       const counts = useMemo(() => {
@@ -1548,6 +1644,7 @@ window.__ModuleLoader__.load({
       ];
       const engineText = policyValue(result?.intentEngine, { rule: '按固定规则判断', llm: '由模型辅助判断', llm_fallback: '固定规则为主，模型辅助' }, '—');
       const approvalText = policyValue(result?.approvalMode, { ask: '先询问你', deny: '不能批准就拦截' }, '—');
+      const contextTitle = result && result.contextSessionId ? sessionTitleOf(result.contextSessionId, sessionTitles) : '';
 
       return h('div', { className: 'ta-view ta-anim' },
         h('div', { className: 'ta-sim-grid' },
@@ -1597,7 +1694,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'ta-switch-track' }, h('span', { className: 'ta-switch-knob' })),
                 h('span', { className: 'ta-switch-copy' },
                   h('strong', null, '结合当前会话的权限和额度'),
-                  h('small', null, sessionAvailable ? shortId(session.id) + ' · 会复制它的任务、可用工具和剩余额度' : '当前没有可用的活跃会话')
+                  h('small', null, sessionAvailable ? sessionTitle + ' · 会复制它的任务、可用工具和剩余额度' : '当前没有可用的活跃会话')
                 )
               ),
               error ? h('div', { className: 'ta-inline-error', role: 'alert' }, h(Icon, { name: 'alertCircle', size: 15 }), h('span', null, error)) : null,
@@ -1635,7 +1732,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'ta-meta-pill' }, '高风险操作 ', h('code', null, approvalText)),
               h('span', { className: 'ta-meta-pill' }, '这一轮最多 ' + formatCount(result.budget?.maxCalls) + ' 次 / ' + compactNumber(result.budget?.maxTokens) + ' tokens'),
               result.llmModeled ? h('span', { className: 'ta-meta-pill' }, '包含模型辅助推演') : null,
-              result.contextSessionId ? h('span', { className: 'ta-meta-pill', title: result.contextSessionId }, '借用会话 ', h('code', null, shortId(result.contextSessionId))) : h('span', { className: 'ta-meta-pill' }, '只看这句话，不借用会话')
+              result.contextSessionId ? h('span', { className: 'ta-meta-pill', title: contextTitle }, '借用会话 ', h('span', { className: 'ta-session-title' }, contextTitle)) : h('span', { className: 'ta-meta-pill' }, '只看这句话，不借用会话')
             ),
             h('div', { className: 'ta-focus-section' },
               h('div', { className: 'ta-field-label' },
@@ -1762,7 +1859,7 @@ window.__ModuleLoader__.load({
       return AUDIT_FIELD_LABELS[key] || key;
     }
 
-    function renderAuditValue(key, value) {
+    function renderAuditValue(key, value, sessionTitles) {
       if (Array.isArray(value)) {
         const values = value.map((item) => (typeof item === 'string' ? item : JSON.stringify(item)));
         const readable = ['intent_tags', 'capability_set', 'allowed_tools', 'exposed_tools'].includes(key) ? intentLabel : null;
@@ -1773,11 +1870,14 @@ window.__ModuleLoader__.load({
         return h('code', { className: 'ta-kv-json' }, JSON.stringify(value));
       }
       if (key === 'tool') return h('code', { title: String(value) }, String(value));
-      if (key === 'session_id') return h('code', { title: String(value) }, shortId(value));
+      if (key === 'session_id') {
+        const title = sessionTitleOf(value, sessionTitles);
+        return h('span', { className: 'ta-session-title', title }, title);
+      }
       return String(value);
     }
 
-    function AuditView({ audit, loading, onRefresh, focusAuditKey, onFocusHandled, now }) {
+    function AuditView({ audit, loading, onRefresh, focusAuditKey, onFocusHandled, now, sessionTitles }) {
       const entries = Array.isArray(audit) ? audit : [];
       const [query, setQuery] = useState('');
       const [group, setGroup] = useState('all');
@@ -1811,13 +1911,14 @@ window.__ModuleLoader__.load({
           const owner = ownerOf(entry);
           const haystack = [
             meta.label, entry.event, entry.decision, entry.tool, entry.reason, entry.rule,
-            entry.deny_reason, entry.user_input_summary, entry.session_id, entry.plugin,
+            entry.deny_reason, entry.user_input_summary, entry.session_id,
+            entry.session_id ? sessionTitleOf(entry.session_id, sessionTitles) : '', entry.plugin,
             owner.pluginLabel, owner.sourceLabel, owner.sourceDescription,
             entry.scenario, entry.requested_capability, ...(entry.intent_tags || []).map(intentLabel), JSON.stringify(entry)
           ].filter(Boolean).join(' ').toLowerCase();
           return tokens.every((token) => haystack.includes(token));
         });
-      }, [entries, group, query]);
+      }, [entries, group, query, sessionTitles]);
 
       const effectiveKey = entries.some((entry) => auditKey(entry) === selectedKey)
         ? selectedKey
@@ -1849,13 +1950,13 @@ window.__ModuleLoader__.load({
         if (selectedEntry.reason) {
           reasonBlocks.push(h('div', { className: 'ta-detail-block', key: 'reason' },
             h('small', null, '为什么会这样处理'),
-            h('p', { className: 'ta-detail-text' }, String(selectedEntry.reason))
+            h('p', { className: 'ta-detail-text' }, plainReason(selectedEntry))
           ));
         }
         if (selectedEntry.deny_reason && selectedEntry.deny_reason !== selectedEntry.reason) {
           reasonBlocks.push(h('div', { className: 'ta-detail-block', key: 'deny_reason' },
             h('small', null, '被拦截的具体原因'),
-            h('p', { className: 'ta-detail-text' }, String(selectedEntry.deny_reason))
+            h('p', { className: 'ta-detail-text' }, plainReason({ ...selectedEntry, reason: selectedEntry.deny_reason }))
           ));
         }
         if (selectedEntry.rule) {
@@ -1980,7 +2081,7 @@ window.__ModuleLoader__.load({
                       h('dl', { className: 'ta-kv' },
                         ...metaEntries.flatMap(([key, value]) => [
                           h('dt', { key: key + ':dt' }, auditFieldLabel(key)),
-                          h('dd', { key: key + ':dd' }, renderAuditValue(key, value))
+                          h('dd', { key: key + ':dd' }, renderAuditValue(key, value, sessionTitles))
                         ])
                       )
                     )
@@ -2052,7 +2153,8 @@ window.__ModuleLoader__.load({
       { id: 'audit', label: '调用记录', icon: 'fileText' }
     ];
 
-    function AccessConsole() {
+    function AccessConsoleBody({ sessionTitles }) {
+      const titles = sessionTitles || EMPTY_SESSION_TITLES;
       const [snapshot, setSnapshot] = useState(null);
       const [loading, setLoading] = useState(true);
       const [refreshing, setRefreshing] = useState(false);
@@ -2288,7 +2390,8 @@ window.__ModuleLoader__.load({
                   onOpenExplore: handleOpenExplore,
                   onOpenSimulate: handleOpenSimulate,
                   onOpenAudit: handleOpenAudit,
-                  now
+                  now,
+                  sessionTitles: titles
                 })
               : tab === 'tools'
                 ? h(ExploreView, {
@@ -2297,10 +2400,11 @@ window.__ModuleLoader__.load({
                     session: selectedSession,
                     sessions,
                     onSelectSession: handleSelectSession,
-                    now
+                    now,
+                    sessionTitles: titles
                   })
                 : tab === 'simulate'
-                  ? h(SimulationView, { key: 'simulate', session: selectedSession })
+                  ? h(SimulationView, { key: 'simulate', session: selectedSession, sessionTitles: titles })
                   : h(AuditView, {
                       key: 'audit',
                       audit,
@@ -2308,7 +2412,8 @@ window.__ModuleLoader__.load({
                       onRefresh: handleRefresh,
                       focusAuditKey,
                       onFocusHandled: handleFocusHandled,
-                      now
+                      now,
+                      sessionTitles: titles
                     })
           ),
 
@@ -2320,13 +2425,24 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ensureStyles() {
-      if (typeof document === 'undefined') return;
-      if (document.getElementById(STYLE_ID)) return;
-      const style = document.createElement('style');
-      style.id = STYLE_ID;
-      style.textContent = CSS;
-      document.head.appendChild(style);
+    /** 读取宿主会话列表里的标题；只在 useSessions 存在时挂载，避免条件调用 Hook。 */
+    function selectSessionTitles(state) {
+      return state && state.byId ? state.byId : EMPTY_SESSION_TITLES;
+    }
+
+    function AccessConsoleWithSessions({ useSessions }) {
+      const sessionTitles = useSessions(selectSessionTitles);
+      return h(AccessConsoleBody, { sessionTitles: sessionTitles || EMPTY_SESSION_TITLES });
+    }
+
+    /**
+     * main 槽位组件会收到宿主注入的标准属性。旧宿主没有 useSessions 时仍按原样显示短 ID。
+     */
+    function AccessConsole(props) {
+      const useSessions = props && typeof props.useSessions === 'function' ? props.useSessions : null;
+      return useSessions
+        ? h(AccessConsoleWithSessions, { useSessions })
+        : h(AccessConsoleBody, { sessionTitles: EMPTY_SESSION_TITLES });
     }
 
     return {
@@ -2337,7 +2453,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: 'tools-access',
           order: 30,
-          label: () => '工具访问'
+          label: () => '工具使用'
         }, SidebarIcon));
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',

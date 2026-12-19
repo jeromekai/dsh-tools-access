@@ -1572,7 +1572,7 @@ export function apply(ctx, rawConfig = {}) {
       disposeCommand = commands.register({
         name: 'tools-access',
         description: '查看当前会话的工具访问策略状态',
-        input: 'status',
+        input: { hint: 'status' },
         handler: ({ agent, rawInput } = {}) => {
           const command = String(rawInput ?? '').trim();
           if (command && command !== 'status') {
