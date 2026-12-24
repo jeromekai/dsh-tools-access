@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "工具权限按需开放",
+    "title": "Ai工具门禁（tools-access）",
     "description": "根据用户意图按需开放工具：规则优先、LLM 兜底、每轮预算与审计；默认拒绝高风险工具。",
     "detail": "docs/DETAIL.md"
   }

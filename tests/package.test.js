@@ -24,6 +24,7 @@ test('locale 元数据完整', async () => {
   for (const lang of ['en', 'zh']) {
     const data = JSON.parse(await readFile(new URL(`../locale/${lang}.json`, import.meta.url), 'utf8'));
     assert.ok(data.meta.title);
+    if (lang === 'zh') assert.equal(data.meta.title, 'Ai工具门禁（tools-access）');
     assert.ok(data.meta.description);
     assert.equal(data.meta.detail, 'docs/DETAIL.md');
   }

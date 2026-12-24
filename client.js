@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { Fragment, useCallback, useEffect, useMemo, useRef, useState } = React;
+    const { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React;
 
     const API_BASE = '/api/tools-access';
     const MAX_SIM = 4000;
@@ -123,7 +123,38 @@ window.__ModuleLoader__.load({
 .ta-stat-note strong{color:color-mix(in srgb,var(--accent) 70%,var(--ta-text));font-weight:650}
 
 .ta-overview-grid{display:grid;grid-template-columns:minmax(0,1.43fr) minmax(330px,.92fr);gap:16px;align-items:start}
-.ta-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ta-column{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+.ta-sessions-card{display:flex;flex-direction:column;min-height:0}
+.ta-sessions-card .ta-live-session-list{display:flex;flex-direction:column;gap:7px;flex:1 1 auto;max-height:none;min-height:280px;overflow-y:auto;padding:1px 3px 1px 1px}
+.ta-recent-card{display:flex;flex-direction:column;flex:0 0 auto;min-height:0}
+.ta-recent-card .ta-empty{flex:1 1 auto}
+.ta-policy-status{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-accent)) 28%,var(--ta-border));border-radius:999px;background:color-mix(in srgb,var(--accent,var(--ta-accent)) 10%,transparent);color:color-mix(in srgb,var(--accent,var(--ta-accent)) 78%,var(--ta-text));font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap;cursor:pointer}
+.ta-policy-status:hover{background:color-mix(in srgb,var(--accent,var(--ta-accent)) 16%,transparent)}
+.ta-policy-pop{position:absolute;top:52px;right:16px;z-index:4;width:min(280px,calc(100% - 32px));padding:10px;border:1px solid var(--ta-border-strong);border-radius:14px;background:color-mix(in srgb,var(--ta-surface) 94%,black 6%);box-shadow:var(--ta-shadow)}
+.ta-policy-pop-title{margin:0 0 8px;color:var(--ta-muted);font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.ta-policy-pop-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:7px 4px;border-top:1px solid color-mix(in srgb,var(--ta-border) 62%,transparent);color:var(--ta-text);font-size:11.5px;line-height:1.45}
+.ta-policy-pop-item:first-of-type{border-top:0}
+.ta-policy-pop-item span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ta-policy-pop-item small{color:var(--ta-muted);font-size:10.5px}
+.ta-policy-pop-item b{font-size:11.5px;font-weight:700;white-space:nowrap}
+.ta-recent-tile-count{color:var(--ta-muted);font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.ta-recent-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.ta-recent-stat{min-width:0;padding:8px 9px 7px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 20%,var(--ta-border));border-radius:12px;background:color-mix(in srgb,var(--accent,var(--ta-surface-2)) 8%,var(--ta-surface-2))}
+.ta-recent-stat small{display:flex;align-items:center;gap:5px;color:var(--ta-muted);font-size:10px;line-height:1.4}
+.ta-recent-stat small i{width:6px;height:6px;border-radius:50%;background:var(--accent,var(--ta-muted))}
+.ta-recent-stat b{display:block;margin-top:3px;color:var(--ta-text);font-size:18px;font-weight:740;line-height:1.15;font-variant-numeric:tabular-nums}
+.ta-recent-bar{display:flex;gap:2px;width:100%;height:7px;margin:0 0 10px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--ta-border) 58%,transparent)}
+.ta-recent-bar span{display:block;height:100%;min-width:0}
+.ta-recent-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1 1 auto;min-height:0;overflow:auto;align-content:start;padding:1px}
+.ta-recent-tile{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 11px 9px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 22%,var(--ta-border));border-radius:13px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,var(--ta-surface-2)) 9%,var(--ta-surface-2)),color-mix(in srgb,var(--ta-surface) 78%,transparent));color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.ta-recent-tile:hover{border-color:color-mix(in srgb,var(--accent,var(--ta-accent)) 42%,var(--ta-border));background:color-mix(in srgb,var(--accent,var(--ta-accent)) 10%,var(--ta-surface))}
+.ta-recent-tile-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.ta-recent-tile-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ta-recent-tile-name code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-family:var(--ta-mono);font-size:12px;font-weight:700;line-height:1.35}
+.ta-recent-tile-name small{color:var(--ta-muted);font-size:10.5px;line-height:1.4}
+.ta-recent-tile-sum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-size:11px;line-height:1.45}
+.ta-recent-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ta-muted);font-size:10px;line-height:1.4}
+.ta-recent-tile-foot time{font-family:var(--ta-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ta-card{position:relative;min-width:0;padding:20px;border:1px solid var(--ta-border);border-radius:20px;background:linear-gradient(155deg,color-mix(in srgb,var(--ta-surface) 95%,white 5%),var(--ta-surface) 52%);box-shadow:var(--ta-shadow)}
 .ta-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
 .ta-overline{margin:0 0 4px;color:var(--ta-muted);font-size:9.5px;font-weight:700;letter-spacing:.15em;line-height:1.4;text-transform:uppercase}
@@ -132,6 +163,8 @@ window.__ModuleLoader__.load({
 .ta-count{display:inline-grid;place-items:center;min-width:27px;height:23px;padding:0 8px;border:1px solid var(--ta-border);border-radius:999px;background:var(--ta-surface-2);color:var(--ta-muted);font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .ta-head-link{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;padding:4px 0;border:0;background:transparent;color:var(--ta-accent);font-size:11.5px;font-weight:650;cursor:pointer}
 .ta-head-link:hover{text-decoration:underline;text-underline-offset:3px}
+.ta-session-more{display:inline-flex;align-items:center;flex:0 0 auto;padding:4px 0;border:0;background:transparent;color:var(--ta-accent);font-size:11.5px;font-weight:650;cursor:pointer}
+.ta-session-more:hover{text-decoration:none}
 
 .ta-progress{width:100%;height:6px;border-radius:999px;background:color-mix(in srgb,var(--ta-border) 72%,transparent);overflow:hidden}
 .ta-progress-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ta-accent),color-mix(in srgb,var(--ta-accent) 55%,white));transition:width .35s ease}
@@ -139,7 +172,7 @@ window.__ModuleLoader__.load({
 .ta-progress-danger .ta-progress-fill{background:linear-gradient(90deg,var(--ta-red),#ff9da2)}
 .ta-progress-slim{height:4px}
 
-.ta-session-list{display:flex;flex-direction:column;gap:7px;max-height:390px;overflow-y:auto;padding-right:3px}
+.ta-session-list{display:flex;flex-direction:column;gap:7px;max-height:520px;overflow-y:auto;padding-right:3px}
 .ta-session{display:flex;align-items:center;gap:11px;width:100%;padding:10px 11px;border:1px solid transparent;border-radius:14px;background:color-mix(in srgb,var(--ta-surface-2) 64%,transparent);color:inherit;text-align:left;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
 .ta-session:hover{border-color:var(--ta-border);background:var(--ta-surface-2)}
 .ta-session[aria-current="true"]{border-color:color-mix(in srgb,var(--ta-accent) 44%,var(--ta-border));background:linear-gradient(90deg,color-mix(in srgb,var(--ta-accent) 10%,var(--ta-surface-2)),var(--ta-surface-2) 70%);box-shadow:inset 3px 0 0 var(--ta-accent)}
@@ -250,31 +283,52 @@ window.__ModuleLoader__.load({
 .ta-tool-owner{margin-top:1px}
 
 .ta-audit-mini-list{display:flex;flex-direction:column;gap:1px}
-.ta-audit-row{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:9px 9px;border:1px solid transparent;border-radius:11px;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.ta-audit-row:hover{background:color-mix(in srgb,var(--ta-surface-2) 78%,transparent);border-color:color-mix(in srgb,var(--ta-border) 75%,transparent)}
-.ta-audit-row[aria-current="true"]{background:color-mix(in srgb,var(--ta-surface-2) 86%,transparent);border-color:color-mix(in srgb,var(--ta-accent) 33%,var(--ta-border))}
 .ta-event-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent,var(--ta-muted));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--ta-muted)) 13%,transparent)}
-.ta-audit-main{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
-.ta-audit-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;font-size:11.5px;line-height:1.5}
 .ta-event-name{color:var(--ta-text);font-weight:650}
-.ta-audit-tool{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-family:var(--ta-mono);font-size:10px}
-.ta-audit-sum{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-size:11px;line-height:1.5}
-.ta-audit-owner{display:block;max-width:100%;margin-top:0}
-.ta-audit-owner .ta-owner-line{font-size:9.5px}
-.ta-audit-time{flex:0 0 auto;color:var(--ta-muted);font-family:var(--ta-mono);font-size:9.5px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ta-audit-dist{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
+.ta-audit-bar{height:10px;margin:0}
+.ta-audit-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.ta-audit-legend-item{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:var(--ta-muted);font-size:11.5px;font-weight:650;line-height:1.4;cursor:pointer}
+.ta-audit-legend-item i{width:7px;height:7px;border-radius:50%;background:var(--accent,var(--ta-muted));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--ta-muted)) 14%,transparent)}
+.ta-audit-legend-item b{color:var(--ta-text);font-variant-numeric:tabular-nums}
+.ta-audit-legend-item:hover,.ta-audit-legend-item[aria-pressed="true"]{color:var(--ta-text)}
+.ta-audit-legend-item[aria-pressed="true"] i{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--ta-accent)) 28%,transparent)}
+.ta-sim-mark{display:grid;place-items:center;flex:0 0 auto;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-violet)) 28%,transparent);border-radius:50%;background:color-mix(in srgb,var(--accent,var(--ta-violet)) 14%,transparent);color:var(--accent,var(--ta-violet))}
+.ta-audit-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1 1 auto;min-height:0;max-height:640px;overflow:auto;align-content:start;padding:1px 4px 1px 0}
+.ta-audit-tile{display:flex;flex-direction:column;gap:6px;min-width:0;padding:11px 12px 10px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 22%,var(--ta-border));border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,var(--ta-surface-2)) 9%,var(--ta-surface-2)),color-mix(in srgb,var(--ta-surface) 78%,transparent));color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.ta-audit-tile:hover{border-color:color-mix(in srgb,var(--accent,var(--ta-accent)) 42%,var(--ta-border));background:color-mix(in srgb,var(--accent,var(--ta-accent)) 10%,var(--ta-surface))}
+.ta-audit-tile[aria-current="true"]{border-color:color-mix(in srgb,var(--ta-accent) 52%,var(--ta-border));background:color-mix(in srgb,var(--ta-accent) 12%,var(--ta-surface));box-shadow:inset 3px 0 0 var(--ta-accent)}
+.ta-audit-tile-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.ta-audit-tile-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ta-audit-tile-name code,.ta-audit-tile-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-size:12.5px;font-weight:700;line-height:1.35}
+.ta-audit-tile-name code{font-family:var(--ta-mono)}
+.ta-audit-tile-name small{color:var(--ta-muted);font-size:10.5px;line-height:1.4}
+.ta-audit-tile-sum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-size:11px;line-height:1.5}
+.ta-audit-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ta-muted);font-size:10px;line-height:1.45}
+.ta-audit-tile-foot time{font-family:var(--ta-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ta-audit-tile .ta-owner-line{font-size:9.5px}
 
 .ta-context-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
-.ta-toolbar-label{color:var(--ta-muted);font-size:11px;font-weight:650;letter-spacing:.03em}
 .ta-select-wrap{position:relative;min-width:220px;max-width:100%}
 .ta-select{appearance:none;-webkit-appearance:none;width:100%;min-height:36px;padding:8px 34px 8px 11px;border:1px solid var(--ta-border);border-radius:11px;background:var(--ta-surface-2);color:var(--ta-text);font-size:12px;line-height:1.4;cursor:pointer;outline:none}
 .ta-select:hover:not(:disabled){border-color:var(--ta-border-strong)}
 .ta-select:disabled{opacity:.52;cursor:default}
 .ta-select-chevron{position:absolute;top:50%;right:10px;color:var(--ta-muted);pointer-events:none;transform:translateY(-50%)}
-.ta-session-picker{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-.ta-session-picker .ta-filter-row{margin-bottom:0}
-.ta-session-picker .ta-filters{margin-bottom:0}
-.ta-picker-caption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
-.ta-session-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;max-height:300px;overflow-y:auto;padding:1px}
+.ta-session-picker{position:relative;display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.ta-session-head-side{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 12px}
+.ta-session-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:1px}
+.ta-session-list-panel{position:absolute;top:0;right:0;left:0;z-index:6;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--ta-border-strong);border-radius:14px;background:color-mix(in srgb,var(--ta-surface) 96%,black);box-shadow:var(--ta-shadow)}
+.ta-session-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ta-session-list-title{color:var(--ta-text);font-size:12px;font-weight:700}
+.ta-session-list-search{width:100%;min-height:34px;padding:7px 11px;border:1px solid var(--ta-border);border-radius:10px;background:var(--ta-surface-2);color:var(--ta-text);font-size:12px;outline:none}
+.ta-session-list-search:focus{border-color:color-mix(in srgb,var(--ta-accent) 46%,var(--ta-border))}
+.ta-session-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;padding:1px}
+.ta-session-list-item{display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.ta-session-list-item:hover{border-color:var(--ta-border);background:var(--ta-surface-2)}
+.ta-session-list-item[aria-selected="true"]{border-color:color-mix(in srgb,var(--ta-accent) 42%,var(--ta-border));background:color-mix(in srgb,var(--ta-accent) 10%,transparent)}
+.ta-session-list-item-top,.ta-session-list-item-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ta-session-list-item-goal{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-size:11px;line-height:1.45}
+.ta-session-list-empty{padding:18px 8px;color:var(--ta-muted);font-size:12px;text-align:center}
 .ta-session-option{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 11px;border:1px solid var(--ta-border);border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 60%,transparent);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
 .ta-session-option:hover{border-color:var(--ta-border-strong);background:var(--ta-surface-2)}
 .ta-session-option[aria-selected="true"]{border-color:color-mix(in srgb,var(--ta-accent) 50%,var(--ta-border));background:linear-gradient(120deg,color-mix(in srgb,var(--ta-accent) 11%,var(--ta-surface-2)),var(--ta-surface-2) 72%);box-shadow:inset 3px 0 0 var(--ta-accent)}
@@ -299,54 +353,107 @@ window.__ModuleLoader__.load({
 .ta-filter-row{display:flex;align-items:flex-start;gap:8px;min-width:0}
 .ta-filter-row .ta-filters{margin-bottom:0}
 .ta-filter-caption{flex:0 0 auto;padding:5px 0;color:var(--ta-muted);font-size:10px;font-weight:650;line-height:1.5;letter-spacing:.02em}
+.ta-lens-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;margin-bottom:13px}
+.ta-lens-group{display:flex;flex-direction:column;min-width:0;padding:10px;border:1px solid color-mix(in srgb,var(--ta-border) 78%,transparent);border-radius:14px;background:color-mix(in srgb,var(--ta-surface-2) 48%,transparent)}
+.ta-lens-label{display:block;margin:0 0 8px;color:var(--ta-muted);font-size:10px;font-weight:700;letter-spacing:.06em}
+.ta-lens-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;flex:1;align-items:stretch}
+.ta-lens-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-width:0;min-height:74px;height:100%;padding:8px 9px 7px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 18%,var(--ta-border));border-radius:11px;background:color-mix(in srgb,var(--ta-surface) 72%,transparent);color:var(--ta-muted);text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.ta-lens-tile i{display:block;width:18px;height:3px;border-radius:999px;background:var(--accent,var(--ta-muted))}
+.ta-lens-tile b{color:var(--ta-text);font-size:16px;font-weight:740;line-height:1.15;font-variant-numeric:tabular-nums}
+.ta-lens-tile span{max-width:100%;font-size:10.5px;font-weight:650;line-height:1.35}
+.ta-lens-tile:hover{border-color:color-mix(in srgb,var(--accent,var(--ta-accent)) 36%,var(--ta-border));color:var(--ta-text)}
+.ta-lens-tile[aria-pressed="true"]{border-color:color-mix(in srgb,var(--accent,var(--ta-accent)) 48%,var(--ta-border));background:color-mix(in srgb,var(--accent,var(--ta-accent)) 12%,var(--ta-surface));color:var(--ta-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent,var(--ta-accent)) 16%,transparent)}
 .ta-filter{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--ta-surface-2) 75%,transparent);color:var(--ta-muted);font-size:11px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
 .ta-filter:hover{color:var(--ta-text);border-color:var(--ta-border)}
 .ta-filter[aria-pressed="true"]{border-color:color-mix(in srgb,var(--ta-accent) 36%,var(--ta-border));background:color-mix(in srgb,var(--ta-accent) 11%,transparent);color:color-mix(in srgb,var(--ta-accent) 76%,var(--ta-text))}
 .ta-filter b{font-size:10px;font-weight:650;opacity:.72;font-variant-numeric:tabular-nums}
-.ta-tool-table{border:1px solid var(--ta-border);border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--ta-bg) 24%,transparent)}
-.ta-tool-head,.ta-tool-row{display:grid;grid-template-columns:minmax(190px,1.25fr) 108px minmax(150px,1.4fr) 85px 92px;align-items:center;gap:10px;padding:9px 13px}
-.ta-tool-head{border-bottom:1px solid var(--ta-border);background:color-mix(in srgb,var(--ta-surface-2) 82%,transparent);color:var(--ta-muted);font-size:10px;font-weight:650;letter-spacing:.045em;line-height:1.5}
-.ta-tool-row{min-width:0;min-height:51px;border-bottom:1px solid color-mix(in srgb,var(--ta-border) 58%,transparent);transition:background .15s ease}
-.ta-tool-row:last-child{border-bottom:0}
-.ta-tool-row:hover{background:color-mix(in srgb,var(--ta-accent) 4%,transparent)}
-.ta-tool-name{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ta-tool-map{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px;height:492px;min-height:492px}
+.ta-tool-map-main{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--ta-border);border-radius:16px;background:color-mix(in srgb,var(--ta-bg) 28%,transparent);overflow:hidden}
+.ta-tool-charts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 16px;align-items:center;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--ta-border) 78%,transparent);background:color-mix(in srgb,var(--ta-surface) 55%,transparent)}
+.ta-tool-donut-wrap{display:flex;align-items:center;gap:12px;min-width:0}
+.ta-tool-donut{position:relative;flex:0 0 auto;width:86px;height:86px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ta-border) 70%,transparent)}
+.ta-tool-donut-hole{position:absolute;inset:16px;display:grid;place-items:center;align-content:center;border-radius:50%;background:var(--ta-surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--ta-border) 60%,transparent)}
+.ta-tool-donut-hole b{color:var(--ta-text);font-size:18px;font-weight:740;line-height:1;font-variant-numeric:tabular-nums}
+.ta-tool-donut-hole small{margin-top:3px;color:var(--ta-muted);font-size:9.5px;line-height:1.2}
+.ta-tool-status-pills{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ta-tool-status-pill{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:108px;padding:3px 0;color:var(--ta-muted);font-size:11px;line-height:1.4}
+.ta-tool-status-pill span{display:inline-flex;align-items:center;gap:6px}
+.ta-tool-status-pill i{width:7px;height:7px;border-radius:50%;background:var(--accent,var(--ta-muted));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--ta-muted)) 14%,transparent)}
+.ta-tool-status-pill b{color:var(--ta-text);font-variant-numeric:tabular-nums}
+.ta-tool-chart-side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ta-tool-chart-side .ta-risk-bar{margin:0}
+.ta-tool-source-legend{display:flex;flex-wrap:wrap;gap:6px 10px;color:var(--ta-muted);font-size:10.5px;line-height:1.4}
+.ta-tool-source-legend span{display:inline-flex;align-items:center;gap:5px}
+.ta-tool-source-legend i{width:6px;height:6px;border-radius:50%;background:var(--accent,var(--ta-muted))}
+.ta-tool-islands{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto;padding:10px}
+.ta-tool-island{min-width:0;padding:10px 11px 11px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 22%,var(--ta-border));border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,var(--ta-surface-2)) 8%,var(--ta-surface-2)),color-mix(in srgb,var(--ta-surface-2) 62%,transparent))}
+.ta-tool-island-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ta-tool-island-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ta-tool-island-copy strong{color:var(--ta-text);font-size:12.5px;font-weight:700;line-height:1.4}
+.ta-tool-island-copy small{color:var(--ta-muted);font-size:10.5px;line-height:1.4}
+.ta-tool-island-count{flex:0 0 auto;color:var(--ta-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.ta-tool-island-bar{display:flex;gap:2px;width:100%;height:5px;margin:0 0 9px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--ta-border) 58%,transparent)}
+.ta-tool-island-bar span{display:block;height:100%;min-width:0}
+.ta-tool-nodes{display:flex;flex-wrap:wrap;gap:6px}
+.ta-tool-node{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 9px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 28%,var(--ta-border));border-radius:999px;background:color-mix(in srgb,var(--accent,var(--ta-surface)) 10%,var(--ta-surface));color:var(--ta-text);cursor:pointer;transition:border-color .15s ease,background .15s ease,transform .15s ease}
+.ta-tool-node:hover{border-color:color-mix(in srgb,var(--accent,var(--ta-accent)) 48%,var(--ta-border));background:color-mix(in srgb,var(--accent,var(--ta-accent)) 14%,var(--ta-surface))}
+.ta-tool-node[aria-pressed="true"]{border-color:color-mix(in srgb,var(--ta-accent) 55%,var(--ta-border));background:color-mix(in srgb,var(--ta-accent) 16%,var(--ta-surface));box-shadow:0 0 0 3px color-mix(in srgb,var(--ta-accent) 12%,transparent)}
+.ta-tool-node i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent,var(--ta-muted));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,var(--ta-muted)) 16%,transparent)}
+.ta-tool-node code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-family:var(--ta-mono);font-size:11px;font-weight:650;line-height:1.4}
+.ta-tool-node em{flex:0 0 auto;color:var(--ta-accent);font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.02em}
+.ta-tool-node.is-allow{--accent:var(--ta-green)}
+.ta-tool-node.is-ask{--accent:var(--ta-amber)}
+.ta-tool-node.is-deny{--accent:var(--ta-red)}
+.ta-tool-node.is-pattern{--accent:var(--ta-violet)}
+.ta-tool-node.is-unscoped{--accent:#93a8ae}
+.ta-tool-inspect{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;padding:14px;border:1px solid var(--ta-border);border-radius:16px;background:color-mix(in srgb,var(--ta-surface) 78%,transparent);overflow:auto}
+.ta-tool-inspect-kicker{margin:0;color:var(--ta-muted);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ta-tool-inspect-name{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.ta-tool-inspect-name code{color:var(--ta-text);font-family:var(--ta-mono);font-size:16px;font-weight:720;line-height:1.35;overflow-wrap:anywhere}
+.ta-tool-inspect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ta-tool-inspect-item{min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--ta-border) 72%,transparent);border-radius:11px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent)}
+.ta-tool-inspect-item small{display:block;margin-bottom:3px;color:var(--ta-muted);font-size:10px;line-height:1.4}
+.ta-tool-inspect-item b{display:block;color:var(--ta-text);font-size:12px;font-weight:680;line-height:1.45;overflow-wrap:anywhere}
+.ta-tool-inspect-need{margin:0;color:var(--ta-muted);font-size:12px;line-height:1.65}
+.ta-tool-inspect-need.is-ready{color:color-mix(in srgb,var(--ta-green) 82%,var(--ta-text))}
+.ta-tool-map-note{margin-top:8px;color:var(--ta-muted);font-size:10.5px;text-align:right}
 .ta-code{color:var(--ta-text);font-family:var(--ta-mono);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.01em;overflow-wrap:anywhere}
 .ta-tool-plugin{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-muted);font-size:9.5px;line-height:1.5}
-.ta-tool-risk{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
 .ta-cost{color:var(--ta-muted);font-size:9.5px;line-height:1.35;white-space:nowrap}
 .ta-tool-intents{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
 .ta-intent-chip{padding:1px 6px;border:1px solid color-mix(in srgb,var(--ta-border) 86%,transparent);border-radius:5px;background:color-mix(in srgb,var(--ta-surface-2) 80%,transparent);color:var(--ta-muted);font-family:var(--ta-mono);font-size:9.5px;line-height:1.6;white-space:nowrap}
 .ta-intent-more{color:var(--ta-muted);font-size:9.5px;white-space:nowrap}
 .ta-tool-num{color:var(--ta-muted);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ta-tool-status{display:flex;align-items:center;justify-content:flex-start}
-.ta-show-more{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:11px;padding:6px;border:0;background:transparent;color:var(--ta-muted);font-size:11px;cursor:pointer}
-.ta-show-more:hover{color:var(--ta-text)}
 
-.ta-sim-grid{display:grid;grid-template-columns:minmax(300px,.84fr) minmax(0,1.36fr);gap:16px;align-items:start}
-.ta-sim-form{display:flex;flex-direction:column;gap:10px}
+.ta-sim-grid{display:grid;grid-template-columns:minmax(300px,.84fr) minmax(0,1.36fr);gap:16px;align-items:stretch}
+.ta-sim-grid>.ta-card{display:flex;flex-direction:column;min-height:100%}
+.ta-sim-form{display:flex;flex-direction:column;gap:12px;flex:1 1 auto}
+.ta-sim-form .ta-textarea{min-height:156px}
 .ta-text-label{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--ta-text);font-size:12px;font-weight:650;line-height:1.5}
 .ta-text-label small{color:var(--ta-muted);font-size:10px;font-weight:500;font-variant-numeric:tabular-nums}
 .ta-textarea{display:block;width:100%;min-height:142px;padding:11px 12px;resize:vertical;border:1px solid var(--ta-border);border-radius:13px;background:var(--ta-surface-2);color:var(--ta-text);font-size:12.5px;line-height:1.7;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
 .ta-textarea:hover{border-color:var(--ta-border-strong)}
 .ta-textarea:focus{border-color:color-mix(in srgb,var(--ta-accent) 55%,var(--ta-border));box-shadow:0 0 0 3px rgba(36,203,169,.08)}
-.ta-examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.ta-examples-label{margin-right:1px;color:var(--ta-muted);font-size:10.5px}
-.ta-example{padding:4px 9px;border:1px solid var(--ta-border);border-radius:999px;background:transparent;color:var(--ta-muted);font-size:10.5px;line-height:1.55;cursor:pointer;transition:border-color .15s ease,color .15s ease,background .15s ease}
+.ta-examples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ta-examples-label{grid-column:1/-1;color:var(--ta-muted);font-size:10.5px;line-height:1.5}
+.ta-example{padding:7px 10px;border:1px solid var(--ta-border);border-radius:11px;background:color-mix(in srgb,var(--ta-surface-2) 62%,transparent);color:var(--ta-muted);font-size:11px;line-height:1.45;text-align:left;cursor:pointer;transition:border-color .15s ease,color .15s ease,background .15s ease}
 .ta-example:hover{border-color:color-mix(in srgb,var(--ta-accent) 42%,var(--ta-border));background:rgba(36,203,169,.06);color:var(--ta-text)}
-.ta-switch{display:flex;align-items:center;gap:10px;width:100%;margin-top:2px;padding:10px 11px;border:1px solid var(--ta-border);border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 62%,transparent);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease}
+.ta-switch{display:flex;align-items:flex-start;gap:10px;width:100%;margin-top:2px;padding:11px 12px;border:1px solid var(--ta-border);border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 62%,transparent);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease}
 .ta-switch:hover:not(:disabled){border-color:var(--ta-border-strong)}
 .ta-switch:disabled{opacity:.58;cursor:default}
-.ta-switch-track{position:relative;flex:0 0 auto;width:31px;height:18px;border-radius:999px;background:var(--ta-border-strong);transition:background .18s ease}
+.ta-switch-track{position:relative;flex:0 0 auto;width:31px;height:18px;margin-top:2px;border-radius:999px;background:var(--ta-border-strong);transition:background .18s ease}
 .ta-switch-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ta-text);transition:transform .18s ease,background .18s ease}
 .ta-switch-on .ta-switch-track{background:var(--ta-accent)}
 .ta-switch-on .ta-switch-knob{background:#05251e;transform:translateX(13px)}
-.ta-switch-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ta-switch-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ta-switch-copy strong{color:var(--ta-text);font-size:11.5px;font-weight:650;line-height:1.5}
-.ta-switch-copy small{color:var(--ta-muted);font-size:10.5px;line-height:1.5}
-.ta-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:2px}
-.ta-form-hint{color:var(--ta-muted);font-size:10.5px;line-height:1.5}
+.ta-switch-copy small{color:var(--ta-muted);font-size:10.5px;line-height:1.6}
+.ta-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:auto}
+.ta-form-hint{color:var(--ta-muted);font-size:10.5px;line-height:1.65}
 .ta-inline-error{display:flex;align-items:flex-start;gap:7px;padding:8px 10px;border:1px solid rgba(255,112,121,.25);border-radius:10px;background:rgba(255,112,121,.075);color:var(--ta-red);font-size:11.5px;line-height:1.6}
 .ta-sim-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:355px;padding:28px 22px;text-align:center}
+.ta-sim-grid>.ta-sim-empty{flex:1 1 auto;min-height:100%}
+.ta-sim-empty .ta-empty-icon{border-radius:50%}
 .ta-sim-empty h3{margin:12px 0 4px;color:var(--ta-text);font-size:14px;font-weight:650;line-height:1.5}
 .ta-sim-empty>p{max-width:370px;margin:0;color:var(--ta-muted);font-size:11.5px;line-height:1.75}
 .ta-sim-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:470px;margin-top:22px;text-align:left}
@@ -357,12 +464,14 @@ window.__ModuleLoader__.load({
 .ta-sim-ready{display:flex;flex-direction:column;gap:9px}
 .ta-sim-ready h3{margin:0;color:var(--ta-text);font-size:14px;font-weight:650}
 .ta-sim-ready p{margin:0;color:var(--ta-muted);font-size:11.5px;line-height:1.7}
-.ta-result{position:relative}
+.ta-result{position:relative;display:flex;flex-direction:column}
 .ta-result-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .ta-result-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px}
 .ta-result-title h2{margin:0;color:var(--ta-text);font-size:16px;font-weight:700;line-height:1.4}
-.ta-result-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:11px 0 0}
-.ta-meta-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border:1px solid var(--ta-border);border-radius:7px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent);color:var(--ta-muted);font-size:10px;line-height:1.5;white-space:nowrap}
+.ta-result-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 0}
+.ta-result-meta>.ta-meta-pill:last-child:nth-child(odd){grid-column:1/-1}
+.ta-meta-pill{display:flex;align-items:center;gap:4px;min-width:0;padding:6px 9px;border:1px solid var(--ta-border);border-radius:10px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent);color:var(--ta-muted);font-size:10.5px;line-height:1.5}
+.ta-meta-pill .ta-session-title,.ta-meta-pill code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ta-meta-pill code{color:var(--ta-text);font-family:var(--ta-mono);font-size:10px}
 .ta-meta-pill .ta-session-title{max-width:260px;font-size:10.5px;font-weight:600}
 .ta-result-rule{margin-top:10px;padding:9px 10px;border:1px solid var(--ta-border);border-radius:10px;background:color-mix(in srgb,var(--ta-surface-2) 55%,transparent);color:var(--ta-muted);font-size:11px;line-height:1.65;overflow-wrap:anywhere}
@@ -373,21 +482,25 @@ window.__ModuleLoader__.load({
 .ta-sim-count span{display:inline-flex;align-items:center;gap:5px;color:var(--ta-muted);font-size:10.5px;font-weight:600;line-height:1.5}
 .ta-sim-count b{color:color-mix(in srgb,var(--accent) 74%,var(--ta-text));font-size:20px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
 .ta-result-dist{margin-top:11px}
-.ta-result-filter{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:15px 0 8px;padding-top:13px;border-top:1px solid color-mix(in srgb,var(--ta-border) 68%,transparent)}
-.ta-decision-list{display:flex;flex-direction:column;gap:6px;max-height:465px;overflow-y:auto;padding-right:3px}
-.ta-decision{display:grid;grid-template-columns:minmax(190px,230px) 54px minmax(0,1fr);align-items:start;gap:9px;padding:9px 10px;border:1px solid color-mix(in srgb,var(--ta-border) 70%,transparent);border-radius:10px;background:color-mix(in srgb,var(--ta-surface-2) 55%,transparent);font-size:11px;line-height:1.55}
-.ta-decision .ta-code{font-size:11px;font-weight:600}
-.ta-decision-side{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.ta-decision-owner{margin-top:1px}
-.ta-decision-side .ta-badge{padding:1px 6px;border-radius:5px;font-size:9.5px}
-.ta-decision-reason{color:var(--ta-muted);overflow-wrap:anywhere}
-.ta-decision-reason small{display:block;margin-top:2px;color:var(--ta-muted);font-family:var(--ta-mono);font-size:9.5px;line-height:1.5;opacity:.8}
+.ta-result-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:15px 0 10px;padding-top:13px;border-top:1px solid color-mix(in srgb,var(--ta-border) 68%,transparent)}
+.ta-sim-board{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;max-height:520px;overflow:auto;padding:1px 3px 1px 0}
+.ta-sim-island{min-width:0;padding:10px 11px 11px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 22%,var(--ta-border));border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,var(--ta-surface-2)) 8%,var(--ta-surface-2)),color-mix(in srgb,var(--ta-surface-2) 62%,transparent))}
+.ta-sim-island-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ta-sim-island-head strong{color:var(--ta-text);font-size:12.5px;font-weight:700;line-height:1.4}
+.ta-sim-island-head span{color:var(--ta-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.ta-sim-island-bar{display:block;width:100%;height:5px;margin:0 0 9px;border-radius:999px;background:var(--accent,var(--ta-muted))}
+.ta-sim-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ta-sim-tile{display:flex;flex-direction:column;gap:5px;min-width:0;padding:9px 10px 8px;border:1px solid color-mix(in srgb,var(--accent,var(--ta-border)) 24%,var(--ta-border));border-radius:12px;background:color-mix(in srgb,var(--ta-surface) 78%,transparent)}
+.ta-sim-tile-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.ta-sim-tile code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-family:var(--ta-mono);font-size:12px;font-weight:700;line-height:1.35}
+.ta-sim-tile .ta-owner-line{font-size:9.5px}
+.ta-sim-tile-reason{color:var(--ta-muted);font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.ta-sim-tile-reason small{display:block;margin-top:3px;color:var(--ta-muted);font-size:10px;line-height:1.45;opacity:.82}
 .ta-result-foot{display:flex;align-items:flex-start;gap:6px;margin-top:12px;color:var(--ta-muted);font-size:10.5px;line-height:1.6}
 
-.ta-audit-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(330px,.9fr);gap:16px;align-items:start}
-.ta-audit-list-card{padding-right:6px}
-.ta-audit-list-scroll{display:flex;flex-direction:column;gap:2px;max-height:770px;overflow-y:auto;padding:2px 4px 2px 0}
-.ta-audit-list-scroll .ta-audit-row{padding:9px 10px}
+.ta-audit-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(330px,.9fr);gap:16px;align-items:stretch}
+.ta-audit-list-card,.ta-audit-detail{display:flex;flex-direction:column;min-height:0}
+.ta-audit-list-card{padding-right:10px}
 .ta-audit-detail{position:sticky;top:12px;padding-bottom:16px}
 .ta-detail-headline{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:2px 0 4px}
 .ta-detail-headline h2{margin:0;color:var(--ta-text);font-size:16px;font-weight:700;line-height:1.4}
@@ -437,13 +550,19 @@ window.__ModuleLoader__.load({
 @container ta (max-width:960px){
   .ta-overview-grid,.ta-audit-layout{grid-template-columns:minmax(0,1fr)}
   .ta-overview-grid .ta-column:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .ta-sessions-card{height:auto !important}
+  .ta-sessions-card .ta-live-session-list{min-height:0;max-height:420px}
+  .ta-recent-card{height:auto !important}
+  .ta-recent-board{max-height:none}
+  .ta-lens-board{grid-template-columns:minmax(0,1fr)}
   .ta-overview-grid .ta-column:last-child>.ta-card:first-child{grid-column:1/-1}
   .ta-rule-banner{gap:13px 18px;padding:18px 18px 16px}
   .ta-rule-title{font-size:20px}
   .ta-rule-points{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ta-audit-detail{position:static}
-  .ta-audit-list-scroll{max-height:520px}
+  .ta-audit-board{max-height:520px}
   .ta-sim-grid{grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr)}
+  .ta-result-meta,.ta-sim-tiles{grid-template-columns:minmax(0,1fr)}
 }
 @container ta (max-width:800px){
   .ta-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -471,29 +590,25 @@ window.__ModuleLoader__.load({
   .ta-rule-points{grid-template-columns:minmax(0,1fr)}
   .ta-filter-row{flex-direction:column;gap:3px}
   .ta-filter-caption{padding:0}
+  .ta-lens-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ta-recent-board{grid-template-columns:minmax(0,1fr)}
   .ta-overview-grid .ta-column:last-child{display:flex;align-items:stretch}
   .ta-policy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ta-session-list{max-height:330px}
+  .ta-session-list{max-height:420px}
   .ta-context-grid{grid-template-columns:minmax(0,1fr);gap:12px}
   .ta-context-grid>.ta-context-quota{grid-column:auto}
-  .ta-tool-head{display:none}
-  .ta-tool-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:11px 12px}
-  .ta-tool-name{grid-column:1;grid-row:1}
-  .ta-tool-risk{grid-column:2;grid-row:1;align-items:flex-end}
-  .ta-tool-status{grid-column:2;grid-row:2;justify-content:flex-end}
-  .ta-tool-intents{grid-column:1/-1;grid-row:3}
-  .ta-tool-num{display:none}
+  .ta-tool-map{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
+  .ta-tool-map-main{height:430px}
+  .ta-tool-charts{grid-template-columns:minmax(0,1fr)}
+  .ta-tool-inspect{min-height:210px}
   .ta-toolbar-note{width:100%}
-  .ta-decision{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
-  .ta-decision-side{flex-direction:column;align-items:flex-start;grid-column:1;grid-row:1}
-  .ta-decision>.ta-badge{grid-column:2;grid-row:1;justify-self:end}
-  .ta-decision-reason{grid-column:1/-1;grid-row:2}
+  .ta-audit-board,.ta-sim-tiles,.ta-result-filter{grid-template-columns:minmax(0,1fr)}
   .ta-source-legend{grid-template-columns:repeat(5,minmax(0,1fr))}
   .ta-sim-steps{grid-template-columns:minmax(0,1fr)}
   .ta-sim-step{display:flex;align-items:flex-start;gap:8px}
   .ta-sim-step b{flex:0 0 auto;margin-bottom:0}
   .ta-sim-step small{display:inline}
-  .ta-audit-list-scroll{max-height:440px}
+  .ta-audit-board{max-height:440px}
 }
 @container ta (max-width:520px){
   .ta-hero-top{flex-direction:column}
@@ -602,11 +717,11 @@ window.__ModuleLoader__.load({
       error: { label: '运行出错', tone: 'red' }
     };
     const AUDIT_GROUPS = [
-      { id: 'all', label: '全部' },
-      { id: 'decision', label: '工具调用' },
-      { id: 'intent', label: '任务与权限' },
-      { id: 'budget', label: '额度' },
-      { id: 'system', label: '系统' }
+      { id: 'all', label: '全部', tone: 'teal', color: 'var(--ta-accent)' },
+      { id: 'decision', label: '工具调用', tone: 'green', color: 'var(--ta-green)' },
+      { id: 'intent', label: '任务与权限', tone: 'blue', color: 'var(--ta-blue)' },
+      { id: 'budget', label: '额度', tone: 'amber', color: 'var(--ta-amber)' },
+      { id: 'system', label: '系统', tone: 'gray', color: '#93a8ae' }
     ];
     const SOURCE_META = {
       builtin: {
@@ -1033,27 +1148,30 @@ window.__ModuleLoader__.load({
       return entry && entry.seq != null ? 'seq:' + entry.seq : 'ts:' + (entry?.ts || 'unknown');
     }
 
-    function AuditRow({ entry, active, onClick, now }) {
+    function AuditTile({ entry, count, active, onClick, now }) {
       const meta = eventMeta(entry);
       const decision = decisionMeta(entry.decision);
+      const owner = entry.tool ? ownerOf(entry) : null;
       return h('button', {
         type: 'button',
-        className: 'ta-audit-row ' + toneClass(meta.tone),
+        className: 'ta-audit-tile ' + toneClass(meta.tone),
+        role: 'listitem',
         'aria-current': active ? 'true' : undefined,
         onClick: () => onClick(auditKey(entry)),
         title: '查看审计详情'
       },
-        h('span', { className: 'ta-event-dot', 'aria-hidden': true }),
-        h('span', { className: 'ta-audit-main' },
-          h('span', { className: 'ta-audit-head' },
-            h('span', { className: 'ta-event-name' }, meta.label),
-            entry.tool ? h('code', { className: 'ta-audit-tool' }, entry.tool) : null,
-            decision ? h(Badge, { tone: decision.tone }, decision.label) : null
+        h('div', { className: 'ta-audit-tile-top' },
+          h('div', { className: 'ta-audit-tile-name' },
+            entry.tool ? h('code', { title: entry.tool }, entry.tool) : h('strong', null, meta.label),
+            h('small', null, meta.label + (count > 1 ? ' · 最近重复 ' + count + ' 次' : ''))
           ),
-          entry.tool ? h(OwnerLine, { item: entry, className: 'ta-audit-owner' }) : null,
-          h('span', { className: 'ta-audit-sum' }, auditSummary(entry))
+          decision ? h(Badge, { tone: decision.tone }, decision.label) : h(Badge, { tone: meta.tone }, meta.label)
         ),
-        h('time', { className: 'ta-audit-time', dateTime: entry.ts || undefined, title: formatDateTime(entry.ts) }, formatClock(entry.ts, now))
+        h('div', { className: 'ta-audit-tile-sum', title: auditSummary(entry) }, auditSummary(entry)),
+        h('div', { className: 'ta-audit-tile-foot' },
+          h('span', null, owner ? owner.sourceLabel + ' · ' + owner.pluginLabel : '系统事件'),
+          h('time', { dateTime: entry.ts || undefined, title: formatDateTime(entry.ts) }, formatClock(entry.ts, now))
+        )
       );
     }
 
@@ -1093,7 +1211,7 @@ window.__ModuleLoader__.load({
     }
 
     function SessionsCard({ sessions, selected, onSelect, now, sessionTitles }) {
-      return h('section', { className: 'ta-card' },
+      return h('section', { className: 'ta-card ta-sessions-card' },
         h('div', { className: 'ta-card-head' },
           h('div', null,
             h('p', { className: 'ta-overline' }, 'Live sessions'),
@@ -1102,7 +1220,7 @@ window.__ModuleLoader__.load({
           ),
           h('span', { className: 'ta-count', title: '活跃会话数量' }, sessions.length)
         ),
-        sessions.length ? h('div', { className: 'ta-session-list', role: 'list' },
+        sessions.length ? h('div', { className: 'ta-session-list ta-live-session-list', role: 'list' },
           ...sessions.map((session, index) => {
             const isActive = Boolean(selected && selected.id === session.id);
             const tags = Array.isArray(session.intentTags) ? session.intentTags : [];
@@ -1197,26 +1315,79 @@ window.__ModuleLoader__.load({
     }
 
     function PolicyCard({ config }) {
+      const [open, setOpen] = useState(false);
+      const rootRef = useRef(null);
       const guard = config.parameterGuard || {};
-      const approvalTone = config.approvalMode === 'ask' || config.approvalMode === 'deny' ? 'green' : 'amber';
+      const approvalMode = config.approvalMode || 'ask';
+      const defaultAction = config.defaultAction || 'deny';
+      const unknownTools = config.unknownTools || 'deny';
+      const onBudgetExceeded = config.onBudgetExceeded || 'deny';
+      const capabilityGuard = config.capabilityGuard || 'enforce';
+      const escapeHatch = config.escapeHatch !== false;
+      const approvalTone = approvalMode === 'ask' || approvalMode === 'deny' ? 'green' : 'amber';
       const items = [
-        { label: '需要批准时', value: policyValue(config.approvalMode, { ask: '先询问你', deny: '无法批准就拦截' }), tone: approvalTone },
-        { label: '不在日常清单中的工具', value: policyValue(config.defaultAction, { deny: '默认不放行', allow: '默认放行' }), tone: config.defaultAction === 'deny' ? 'green' : 'amber' },
-        { label: '新出现、未登记的工具', value: policyValue(config.unknownTools, { deny: '先不放行', allow: '默认允许' }), tone: config.unknownTools === 'deny' ? 'green' : 'amber' },
-        { label: '额度用完时', value: policyValue(config.onBudgetExceeded, { deny: '停止调用', warn: '提醒后继续', allow: '继续调用' }), tone: config.onBudgetExceeded === 'deny' ? 'green' : 'amber' },
-        { label: '任务与权限不匹配时', value: policyValue(config.capabilityGuard, { enforce: '阻止调用', warn: '只提醒', off: '不检查' }), tone: config.capabilityGuard === 'enforce' ? 'green' : config.capabilityGuard === 'warn' ? 'amber' : 'red' },
-        { label: '紧急接管', value: config.escapeHatch ? '允许你临时接管' : '已关闭', tone: config.escapeHatch ? 'amber' : 'green' }
+        { label: '需要批准时', value: policyValue(approvalMode, { ask: '先询问你', deny: '无法批准就拦截' }), tone: approvalTone },
+        { label: '不在日常清单中的工具', value: policyValue(defaultAction, { deny: '默认不放行', allow: '默认放行' }), tone: defaultAction === 'deny' ? 'green' : 'amber' },
+        { label: '新出现、未登记的工具', value: policyValue(unknownTools, { deny: '先不放行', allow: '默认允许' }), tone: unknownTools === 'deny' ? 'green' : 'amber' },
+        { label: '额度用完时', value: policyValue(onBudgetExceeded, { deny: '停止调用', ask: '先询问你' }), tone: onBudgetExceeded === 'deny' ? 'green' : 'amber' },
+        { label: '任务与权限不匹配时', value: policyValue(capabilityGuard, { enforce: '阻止调用', warn: '只提醒' }), tone: capabilityGuard === 'enforce' ? 'green' : capabilityGuard === 'warn' ? 'amber' : 'red' },
+        { label: '紧急接管', value: escapeHatch ? '允许你临时接管' : '已关闭', tone: escapeHatch ? 'amber' : 'green' }
       ];
       const guardState = (enabled) => h(Badge, { tone: enabled ? 'green' : 'red' }, enabled ? '启用' : '关闭');
-      return h('section', { className: 'ta-card' },
+      const checks = [
+        { label: '审批闸门', ok: approvalMode === 'ask' || approvalMode === 'deny', value: items[0].value },
+        { label: '日常清单外工具', ok: defaultAction === 'deny', value: items[1].value },
+        { label: '未登记工具', ok: unknownTools === 'deny', value: items[2].value },
+        { label: '额度用尽', ok: onBudgetExceeded === 'deny' || onBudgetExceeded === 'ask', value: items[3].value },
+        { label: '任务与权限', ok: capabilityGuard === 'enforce' || capabilityGuard === 'warn', value: items[4].value },
+        { label: '参数安全检查', ok: guard.enabled !== false, value: guard.enabled !== false ? '启用' : '关闭' },
+        { label: '工作目录之外', ok: guard.pathTraversal !== false, value: guard.pathTraversal !== false ? '启用' : '关闭' },
+        { label: '危险命令', ok: guard.dangerousCommands !== false, value: guard.dangerousCommands !== false ? '启用' : '关闭' }
+      ];
+      const enabledCount = checks.filter((item) => item.ok).length;
+      const allOn = enabledCount === checks.length;
+      useEffect(() => {
+        if (!open) return undefined;
+        const onPointer = (event) => {
+          if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+        };
+        const onKey = (event) => {
+          if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', onPointer);
+        document.addEventListener('keydown', onKey);
+        return () => {
+          document.removeEventListener('mousedown', onPointer);
+          document.removeEventListener('keydown', onKey);
+        };
+      }, [open]);
+      return h('section', { className: 'ta-card', ref: rootRef },
         h('div', { className: 'ta-card-head' },
           h('div', null,
             h('p', { className: 'ta-overline' }, 'Guardrails'),
             h('h2', { className: 'ta-card-title' }, '安全防护设置'),
             h('p', { className: 'ta-card-desc' }, '这些规则正在生效，保护你的文件和系统。想修改请到插件配置中调整。')
           ),
-          h(Icon, { name: 'sliders', size: 18 })
+          h('button', {
+            type: 'button',
+            className: 'ta-policy-status ' + toneClass(allOn ? 'green' : 'amber'),
+            'aria-expanded': open ? 'true' : 'false',
+            'aria-haspopup': 'dialog',
+            title: '查看当前已开启的防护明细。这里只展示生效结果，修改请到插件配置。',
+            onClick: () => setOpen((value) => !value)
+          }, h(Icon, { name: allOn ? 'shieldCheck' : 'shield', size: 13 }), allOn ? '防护已开启' : '已开启 ' + enabledCount + '/' + checks.length)
         ),
+        open ? h('div', { className: 'ta-policy-pop', role: 'dialog', 'aria-label': '防护明细' },
+          h('p', { className: 'ta-policy-pop-title' }, enabledCount + ' 项防护已开启'),
+          ...checks.map((item) => h('div', { className: 'ta-policy-pop-item', key: item.label },
+            h('span', null, item.label, h('small', null, item.value)),
+            h('b', { className: toneClass(item.ok ? 'green' : 'amber') }, item.ok ? '已开启' : '已放宽')
+          )),
+          h('div', { className: 'ta-policy-pop-item' },
+            h('span', null, '紧急接管', h('small', null, items[5].value)),
+            h('b', { className: toneClass(escapeHatch ? 'amber' : 'green') }, escapeHatch ? '可接管' : '已关闭')
+          )
+        ) : null,
         h('div', { className: 'ta-policy-grid' },
           ...items.map((item) => h('div', { className: 'ta-policy-item', key: item.label },
             h('small', null, item.label),
@@ -1315,25 +1486,118 @@ window.__ModuleLoader__.load({
     }
 
     function Overview({ snapshot, session, sessions, onSelectSession, onOpenExplore, onOpenSimulate, onOpenAudit, now, sessionTitles }) {
-      const recent = snapshot.audit.slice(0, 6);
-      const selectedKey = recent.length ? auditKey(recent[0]) : null;
+      const recentRaw = snapshot.audit.slice(0, 12);
+      const recentMap = new Map();
+      for (const entry of recentRaw) {
+        const key = [entry.event || '', entry.tool || '', entry.decision || '', auditSummary(entry)].join('\0');
+        if (!recentMap.has(key)) recentMap.set(key, { entry, count: 1 });
+        else recentMap.get(key).count += 1;
+      }
+      const recent = [...recentMap.values()].slice(0, 4);
+      const selectedKey = recentRaw.length ? auditKey(recentRaw[0]) : null;
+      const gridRef = useRef(null);
+      const recentStats = { allow: 0, ask: 0, deny: 0 };
+      for (const entry of recentRaw) {
+        if (entry.decision === 'allow' || entry.decision === 'ok') recentStats.allow += 1;
+        else if (entry.decision === 'ask') recentStats.ask += 1;
+        else if (entry.decision === 'deny' || entry.decision === 'error') recentStats.deny += 1;
+      }
+      const recentTotal = Math.max(1, recentStats.allow + recentStats.ask + recentStats.deny);
+
+      useLayoutEffect(() => {
+        const grid = gridRef.current;
+        if (!grid) return undefined;
+        const syncOverviewLayout = () => {
+          const left = grid.children[0];
+          const right = grid.children[1];
+          const recentCard = left && left.querySelector('.ta-recent-card');
+          const sessionsCard = left && left.querySelector('.ta-sessions-card');
+          if (!recentCard || !sessionsCard || !right) return;
+          const stacked = getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length < 2;
+          recentCard.style.height = '';
+          if (stacked) {
+            sessionsCard.style.height = '';
+            return;
+          }
+          const gap = 16;
+          const target = Math.round(right.getBoundingClientRect().height - recentCard.getBoundingClientRect().height - gap);
+          sessionsCard.style.height = Math.max(360, target) + 'px';
+        };
+        syncOverviewLayout();
+        const observer = new ResizeObserver(syncOverviewLayout);
+        observer.observe(grid);
+        if (grid.children[0]) observer.observe(grid.children[0]);
+        if (grid.children[1]) observer.observe(grid.children[1]);
+        return () => observer.disconnect();
+      }, [recent.length, recentRaw.length, sessions.length, session && session.id]);
+
       return h('div', { className: 'ta-view ta-anim' },
         h(RuleBanner),
         h(StatCards, { snapshot }),
-        h('div', { className: 'ta-overview-grid' },
+        h('div', { className: 'ta-overview-grid', ref: gridRef },
           h('div', { className: 'ta-column' },
             h(SessionsCard, { sessions, selected: session, onSelect: onSelectSession, now, sessionTitles }),
-            h('section', { className: 'ta-card' },
+            h('section', { className: 'ta-card ta-recent-card' },
               h('div', { className: 'ta-card-head' },
                 h('div', null,
                   h('p', { className: 'ta-overline' }, 'Recent decisions'),
                   h('h2', { className: 'ta-card-title' }, '最近调用')
                 ),
-                h('button', { type: 'button', className: 'ta-head-link', onClick: () => onOpenAudit(recent.length ? selectedKey : null) }, '全部记录', h(Icon, { name: 'arrowRight', size: 12 }))
+                h('button', { type: 'button', className: 'ta-head-link', onClick: () => onOpenAudit(recentRaw.length ? selectedKey : null) }, '全部记录', h(Icon, { name: 'arrowRight', size: 12 }))
               ),
-              recent.length
-                ? h('div', { className: 'ta-audit-mini-list' },
-                    ...recent.map((entry) => h(AuditRow, { key: auditKey(entry), entry, active: false, onClick: onOpenAudit, now }))
+              recentRaw.length
+                ? h(Fragment, null,
+                    h('div', { className: 'ta-recent-summary' },
+                      h('div', { className: 'ta-recent-stat ta-accent-green' },
+                        h('small', null, h('i', { 'aria-hidden': 'true' }), '放行'),
+                        h('b', null, formatCount(recentStats.allow))
+                      ),
+                      h('div', { className: 'ta-recent-stat ta-accent-amber' },
+                        h('small', null, h('i', { 'aria-hidden': 'true' }), '待批准'),
+                        h('b', null, formatCount(recentStats.ask))
+                      ),
+                      h('div', { className: 'ta-recent-stat ta-accent-red' },
+                        h('small', null, h('i', { 'aria-hidden': 'true' }), '拦截'),
+                        h('b', null, formatCount(recentStats.deny))
+                      )
+                    ),
+                    h('div', {
+                      className: 'ta-recent-bar',
+                      role: 'img',
+                      'aria-label': '放行 ' + recentStats.allow + '，待批准 ' + recentStats.ask + '，拦截 ' + recentStats.deny
+                    },
+                      recentStats.allow ? h('span', { style: { width: (recentStats.allow / recentTotal * 100) + '%', background: 'var(--ta-green)' } }) : null,
+                      recentStats.ask ? h('span', { style: { width: (recentStats.ask / recentTotal * 100) + '%', background: 'var(--ta-amber)' } }) : null,
+                      recentStats.deny ? h('span', { style: { width: (recentStats.deny / recentTotal * 100) + '%', background: 'var(--ta-red)' } }) : null
+                    ),
+                    h('div', { className: 'ta-recent-board', role: 'list', 'aria-label': '最近调用图谱' },
+                      ...recent.map(({ entry, count }) => {
+                        const meta = eventMeta(entry);
+                        const decision = decisionMeta(entry.decision);
+                        const owner = entry.tool ? ownerOf(entry) : null;
+                        return h('button', {
+                          type: 'button',
+                          role: 'listitem',
+                          key: auditKey(entry),
+                          className: 'ta-recent-tile ' + toneClass(meta.tone),
+                          title: '查看审计详情',
+                          onClick: () => onOpenAudit(auditKey(entry))
+                        },
+                          h('div', { className: 'ta-recent-tile-top' },
+                            h('div', { className: 'ta-recent-tile-name' },
+                              h('code', { title: entry.tool || meta.label }, entry.tool || meta.label),
+                              h('small', null, meta.label + (count > 1 ? ' · 最近重复 ' + count + ' 次' : ''))
+                            ),
+                            decision ? h(Badge, { tone: decision.tone }, decision.label) : h(Badge, { tone: meta.tone }, meta.label)
+                          ),
+                          h('div', { className: 'ta-recent-tile-sum', title: auditSummary(entry) }, auditSummary(entry)),
+                          h('div', { className: 'ta-recent-tile-foot' },
+                            h('span', null, owner ? owner.sourceLabel + ' · ' + owner.pluginLabel : '系统事件'),
+                            h('time', { dateTime: entry.ts || undefined, title: formatDateTime(entry.ts) }, formatClock(entry.ts, now))
+                          )
+                        );
+                      })
+                    )
                   )
                 : h('div', { className: 'ta-empty ta-empty-compact' },
                   h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'fileText', size: 17 })),
@@ -1372,28 +1636,61 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('');
       const [status, setStatus] = useState('all');
       const [source, setSource] = useState('all');
-      const [scenario, setScenario] = useState('all');
-      const [visible, setVisible] = useState(30);
-      const PAGE = 30;
+      const [picked, setPicked] = useState('');
+      const [sessionListOpen, setSessionListOpen] = useState(false);
+      const [sessionListQuery, setSessionListQuery] = useState('');
+      const sessionListRef = useRef(null);
+      const sessionMoreRef = useRef(null);
+      const SESSION_PREVIEW_LIMIT = 3;
       const tools = snapshot.tools || [];
       const allowedSet = useMemo(() => new Set(session?.allowedTools || []), [session]);
       const needle = query.trim().toLowerCase();
       const scenarioOf = (item) => item.scenario || '默认场景';
-      const scenarioNames = useMemo(() => {
-        const names = [];
-        for (const item of sessions) {
-          const name = scenarioOf(item);
-          if (!names.includes(name)) names.push(name);
-        }
-        return names.sort((a, b) => a.localeCompare(b, 'zh-CN'));
-      }, [sessions]);
-      const scenarioSessions = useMemo(() => sessions.filter((item) => scenario === 'all' || scenarioOf(item) === scenario), [sessions, scenario]);
-      const shownSessionId = scenarioSessions.some((item) => session && item.id === session.id)
+      const shownSessionId = sessions.some((item) => session && item.id === session.id)
         ? session.id
-        : (scenarioSessions[0] ? scenarioSessions[0].id : '');
+        : (sessions[0] ? sessions[0].id : '');
+      const previewSessions = useMemo(() => {
+        if (sessions.length <= SESSION_PREVIEW_LIMIT) return sessions;
+        const recent = sessions.slice(0, SESSION_PREVIEW_LIMIT);
+        if (!shownSessionId || recent.some((item) => item.id === shownSessionId)) return recent;
+        const selected = sessions.find((item) => item.id === shownSessionId);
+        if (!selected) return recent;
+        return [selected, ...recent.filter((item) => item.id !== selected.id)].slice(0, SESSION_PREVIEW_LIMIT);
+      }, [sessions, shownSessionId]);
+      const sessionListNeedle = sessionListQuery.trim().toLowerCase();
+      const listedSessions = useMemo(() => {
+        if (!sessionListNeedle) return sessions;
+        return sessions.filter((item) => {
+          const title = sessionTitleOf(item.id, sessionTitles);
+          const tags = Array.isArray(item.intentTags) ? item.intentTags.map(intentLabel).filter(Boolean).join(' ') : '';
+          return [title, scenarioOf(item), tags].join(' ').toLowerCase().includes(sessionListNeedle);
+        });
+      }, [sessions, sessionListNeedle, sessionTitles]);
+      const closeSessionList = () => {
+        setSessionListOpen(false);
+        setSessionListQuery('');
+      };
       useEffect(() => {
-        if (scenario !== 'all' && !scenarioNames.includes(scenario)) setScenario('all');
-      }, [scenario, scenarioNames]);
+        if (sessions.length <= SESSION_PREVIEW_LIMIT) closeSessionList();
+      }, [sessions.length]);
+      useEffect(() => {
+        if (!sessionListOpen) return undefined;
+        const onKey = (event) => {
+          if (event.key === 'Escape') closeSessionList();
+        };
+        const onPointer = (event) => {
+          const target = event.target;
+          if (sessionListRef.current && sessionListRef.current.contains(target)) return;
+          if (sessionMoreRef.current && sessionMoreRef.current.contains(target)) return;
+          closeSessionList();
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('mousedown', onPointer);
+        return () => {
+          document.removeEventListener('keydown', onKey);
+          document.removeEventListener('mousedown', onPointer);
+        };
+      }, [sessionListOpen]);
 
       const searchMatched = useMemo(() => tools.filter((tool) => {
         if (!needle) return true;
@@ -1424,24 +1721,20 @@ window.__ModuleLoader__.load({
       }, [searchMatched]);
 
       const sourceFilters = [
-        { id: 'all', label: '全部来源', count: sourceCounts.all },
+        { id: 'all', label: '全部来源', count: sourceCounts.all, tone: 'teal' },
         ...SOURCE_KEYS.filter((key) => sourceCounts[key] > 0 || source === key).map((key) => ({
-          id: key, label: SOURCE_META[key].filterLabel || SOURCE_META[key].label, count: sourceCounts[key] || 0
+          id: key, label: SOURCE_META[key].filterLabel || SOURCE_META[key].label, count: sourceCounts[key] || 0, tone: SOURCE_META[key].tone
         }))
       ];
 
-      useEffect(() => {
-        setVisible(PAGE);
-      }, [needle, status, source, session?.id]);
-
       const filters = [
-        { id: 'all', label: '全部工具', count: counts.all },
+        { id: 'all', label: '全部工具', count: counts.all, tone: 'teal' },
         ...(session ? [
-          { id: 'allow', label: '可直接用', count: counts.allow },
-          { id: 'ask', label: '需批准', count: counts.ask },
-          { id: 'deny', label: '未放行', count: counts.deny }
+          { id: 'allow', label: '可直接用', count: counts.allow, tone: 'green' },
+          { id: 'ask', label: '需批准', count: counts.ask, tone: 'amber' },
+          { id: 'deny', label: '未放行', count: counts.deny, tone: 'red' }
         ] : []),
-        { id: 'high', label: '高风险或需审批', count: counts.high }
+        { id: 'high', label: '高风险或需审批', count: counts.high, tone: 'amber' }
       ];
 
       const filtered = useMemo(() => {
@@ -1452,7 +1745,61 @@ window.__ModuleLoader__.load({
         return list;
       }, [searchMatched, status, source, session, snapshot.config, allowedSet]);
 
-      const shown = filtered.slice(0, visible);
+      const selectedTool = filtered.find((tool) => tool.name === picked) || filtered[0] || null;
+
+      const viewStats = useMemo(() => {
+        const result = { allow: 0, ask: 0, deny: 0, pattern: 0, unscoped: 0 };
+        const sources = { builtin: 0, context: 0, memory: 0, extension: 0, unknown: 0 };
+        for (const tool of filtered) {
+          const key = deriveToolStatus(tool, session, snapshot.config, allowedSet);
+          if (result[key] != null) result[key] += 1;
+          sources[ownerOf(tool).source] += 1;
+        }
+        return { status: result, sources };
+      }, [filtered, session, snapshot.config, allowedSet]);
+
+      const pluginGroups = useMemo(() => {
+        const map = new Map();
+        for (const tool of filtered) {
+          const owner = ownerOf(tool);
+          const key = owner.source + '::' + owner.plugin;
+          if (!map.has(key)) {
+            map.set(key, {
+              key,
+              source: owner.source,
+              plugin: owner.plugin,
+              pluginLabel: owner.pluginLabel,
+              sourceLabel: owner.sourceLabel,
+              tools: []
+            });
+          }
+          map.get(key).tools.push(tool);
+        }
+        return [...map.values()];
+      }, [filtered]);
+
+      const statusTone = {
+        allow: 'var(--ta-green)',
+        ask: 'var(--ta-amber)',
+        deny: 'var(--ta-red)',
+        pattern: 'var(--ta-violet)',
+        unscoped: '#93a8ae'
+      };
+
+      function donutBackground(parts) {
+        const total = parts.reduce((sum, part) => sum + part.count, 0);
+        if (!total) return 'conic-gradient(var(--ta-border) 0 100%)';
+        let acc = 0;
+        const stops = [];
+        for (const part of parts) {
+          if (!part.count) continue;
+          const start = acc / total * 100;
+          acc += part.count;
+          stops.push(part.color + ' ' + start + '% ' + (acc / total * 100) + '%');
+        }
+        return 'conic-gradient(' + stops.join(',') + ')';
+      }
+
       return h('div', { className: 'ta-view ta-anim' },
         h('section', { className: 'ta-card' },
           h('div', { className: 'ta-card-head' },
@@ -1460,37 +1807,81 @@ window.__ModuleLoader__.load({
               h('p', { className: 'ta-overline' }, 'Session lens'),
               h('h2', { className: 'ta-card-title' }, '选择要观察的会话')
             ),
-            session ? h('span', { className: 'ta-chip ta-accent-teal' }, '可用 ' + session.allowedCount + ' / ' + session.offeredCount + ' 个工具') : null
+            h('div', { className: 'ta-session-head-side' },
+              sessions.length > SESSION_PREVIEW_LIMIT ? h('button', {
+                ref: sessionMoreRef,
+                type: 'button',
+                className: 'ta-session-more',
+                'aria-expanded': sessionListOpen ? 'true' : 'false',
+                'aria-haspopup': 'dialog',
+                onClick: () => {
+                  if (sessionListOpen) closeSessionList();
+                  else setSessionListOpen(true);
+                }
+              }, '查看更多') : null,
+              session ? h('span', { className: 'ta-chip ta-accent-teal' }, '可用 ' + session.allowedCount + ' / ' + session.offeredCount + ' 个工具') : null
+            )
           ),
           h('div', { className: 'ta-session-picker' },
-            h('div', { className: 'ta-filter-row' },
-              h('span', { className: 'ta-filter-caption' }, '场景'),
-              h('div', { className: 'ta-filters', role: 'group', 'aria-label': '按场景筛选会话' },
-                h('button', {
-                  type: 'button', className: 'ta-filter',
-                  'aria-pressed': scenario === 'all' ? 'true' : 'false',
-                  onClick: () => {
-                    setScenario('all');
-                    onSelectSession(sessions[0] ? sessions[0].id : null);
-                  }
-                }, '全部场景', h('b', null, formatCount(sessions.length))),
-                ...scenarioNames.map((name) => h('button', {
-                  type: 'button', key: name, className: 'ta-filter',
-                  'aria-pressed': scenario === name ? 'true' : 'false',
-                  onClick: () => {
-                    setScenario(name);
-                    const first = sessions.find((item) => scenarioOf(item) === name);
-                    onSelectSession(first ? first.id : null);
-                  }
-                }, name, h('b', null, formatCount(sessions.filter((item) => scenarioOf(item) === name).length))))
-              )
-            ),
-            h('div', { className: 'ta-picker-caption' },
-              h('span', { className: 'ta-toolbar-label' }, '选择要观察的会话'),
-              h('span', { className: 'ta-toolbar-note' }, session ? '正在查看 · 最近活动 ' + timeAgo(session.lastActivityAt, now) : '接入会话后可查看它的实时可用工具面')
-            ),
-            scenarioSessions.length ? h('div', { className: 'ta-session-options', role: 'listbox', 'aria-label': '选择要观察的会话' },
-              ...scenarioSessions.map((item) => {
+            sessionListOpen ? h('div', {
+              ref: sessionListRef,
+              className: 'ta-session-list-panel',
+              role: 'dialog',
+              'aria-label': '全部会话'
+            },
+              h('div', { className: 'ta-session-list-head' },
+                h('span', { className: 'ta-session-list-title' }, '全部会话 · ' + formatCount(sessions.length)),
+                h('button', { type: 'button', className: 'ta-head-link', onClick: closeSessionList }, '关闭')
+              ),
+              h('input', {
+                className: 'ta-session-list-search',
+                type: 'search',
+                value: sessionListQuery,
+                maxLength: 80,
+                placeholder: '搜索会话标题或任务',
+                'aria-label': '搜索会话',
+                onChange: (event) => setSessionListQuery(event.target.value)
+              }),
+              listedSessions.length ? h('div', { className: 'ta-session-list', role: 'listbox', 'aria-label': '全部会话' },
+                ...listedSessions.map((item) => {
+                  const title = sessionTitleOf(item.id, sessionTitles);
+                  const active = item.id === shownSessionId;
+                  const tags = Array.isArray(item.intentTags) ? item.intentTags : [];
+                  return h('button', {
+                    key: item.id,
+                    type: 'button',
+                    role: 'option',
+                    'aria-selected': active ? 'true' : 'false',
+                    className: 'ta-session-list-item',
+                    title: '查看会话 ' + title,
+                    onClick: () => {
+                      onSelectSession(item.id);
+                      closeSessionList();
+                    }
+                  },
+                    h('span', { className: 'ta-session-list-item-top' },
+                      h('span', { className: 'ta-session-title', title }, title),
+                      h('span', { className: 'ta-chip ta-chip-tiny ta-accent-blue' }, scenarioOf(item))
+                    ),
+                    h('span', { className: 'ta-session-list-item-goal' },
+                      tags.length
+                        ? tags.slice(0, 4).map((tag) => intentLabel(tag)).filter(Boolean).join(' · ')
+                        : '还在判断这个会话要做什么'
+                    ),
+                    h('span', { className: 'ta-session-list-item-foot' },
+                      h('span', null, '可用 ', h('b', null, formatCount(item.allowedCount)), ' / ' + formatCount(item.offeredCount) + ' 个工具'),
+                      h('span', { className: 'ta-session-option-time' }, timeAgo(item.lastActivityAt, now))
+                    )
+                  );
+                })
+              ) : h('div', { className: 'ta-session-list-empty' }, '没有匹配的会话')
+            ) : null,
+            previewSessions.length ? h('div', {
+              className: 'ta-session-options',
+              role: 'listbox',
+              'aria-label': '选择要观察的会话'
+            },
+              ...previewSessions.map((item) => {
                 const title = sessionTitleOf(item.id, sessionTitles);
                 const active = item.id === shownSessionId;
                 const tags = Array.isArray(item.intentTags) ? item.intentTags : [];
@@ -1518,8 +1909,8 @@ window.__ModuleLoader__.load({
                 );
               })
             ) : h('div', { className: 'ta-empty', style: { minHeight: '96px' } },
-              h('strong', null, '这个场景下没有活跃会话'),
-              h('span', null, '换一个场景，或等 AI 开始工作后再回来看看。')
+              h('strong', null, '当前没有活跃会话'),
+              h('span', null, '等 AI 开始工作后再回来看看。')
             )
           ),
           session ? h('div', { className: 'ta-context-panel' },
@@ -1528,7 +1919,7 @@ window.__ModuleLoader__.load({
           ) : h('div', { className: 'ta-empty', style: { marginTop: '14px' } },
             h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'layers', size: 20 })),
             h('strong', null, '当前没有可以查看的会话'),
-            h('span', null, '下面仍会列出所有工具。AI 开始工作后，这里会按“可直接用 / 需批准 / 未放行”显示实时情况。')
+            h('span', null, '下面仍会显示所有工具。AI 开始工作后，这里会按“可直接用 / 需批准 / 未放行”显示实时情况。')
           )
         ),
         h('section', { className: 'ta-card' },
@@ -1552,82 +1943,196 @@ window.__ModuleLoader__.load({
                 onChange: (event) => setQuery(event.target.value)
               })
             ),
-            h('span', { className: 'ta-toolbar-note' }, '先看来源，再看当前能不能用。')
+            h('span', { className: 'ta-toolbar-note' }, '先看图谱分布，再点选色块查看完整信息。')
           ),
-          h('div', { className: 'ta-filter-stack' },
-            h('div', { className: 'ta-filter-row' },
-              h('span', { className: 'ta-filter-caption' }, '使用情况'),
-              h('div', { className: 'ta-filters', role: 'group', 'aria-label': '按当前能否使用筛选' },
+          h('div', { className: 'ta-lens-board' },
+            h('div', { className: 'ta-lens-group' },
+              h('span', { className: 'ta-lens-label' }, '使用情况'),
+              h('div', { className: 'ta-lens-tiles', role: 'group', 'aria-label': '按当前能否使用筛选' },
                 ...filters.map((filter) => h('button', {
                   type: 'button',
                   key: filter.id,
-                  className: 'ta-filter',
+                  className: 'ta-lens-tile ' + toneClass(filter.tone),
                   'aria-pressed': status === filter.id ? 'true' : 'false',
                   onClick: () => setStatus(filter.id)
-                }, filter.label, h('b', null, formatCount(filter.count))))
+                }, h('i', { 'aria-hidden': 'true' }), h('b', null, formatCount(filter.count)), h('span', null, filter.label)))
               )
             ),
-            h('div', { className: 'ta-filter-row' },
-              h('span', { className: 'ta-filter-caption' }, '工具来源'),
-              h('div', { className: 'ta-filters', role: 'group', 'aria-label': '按工具来自哪个插件筛选' },
+            h('div', { className: 'ta-lens-group' },
+              h('span', { className: 'ta-lens-label' }, '工具来源'),
+              h('div', { className: 'ta-lens-tiles', role: 'group', 'aria-label': '按工具来自哪个插件筛选' },
                 ...sourceFilters.map((filter) => h('button', {
                   type: 'button',
                   key: filter.id,
-                  className: 'ta-filter',
+                  className: 'ta-lens-tile ' + toneClass(filter.tone),
                   'aria-pressed': source === filter.id ? 'true' : 'false',
                   onClick: () => setSource(filter.id)
-                }, filter.label, h('b', null, formatCount(filter.count))))
+                }, h('i', { 'aria-hidden': 'true' }), h('b', null, formatCount(filter.count)), h('span', null, filter.label)))
               )
             )
           ),
           filtered.length ? h(Fragment, null,
-            h('div', { className: 'ta-tool-table' },
-              h('div', { className: 'ta-tool-head' },
-                h('span', null, '工具与所属插件'),
-                h('span', null, '风险与成本'),
-                h('span', null, '需要什么条件'),
-                h('span', null, '单次预估'),
-                h('span', null, '当前能否使用')
-              ),
-              ...shown.map((tool, toolIndex) => {
-                const key = deriveToolStatus(tool, session, snapshot.config, allowedSet);
-                const stateMeta = TOOL_STATUS[key];
-                const riskMeta = RISK[tool.risk] || { label: tool.risk || '未知', tone: 'gray' };
-                const required = Array.isArray(tool.requiresIntent) ? tool.requiresIntent : [];
-                return h('div', { className: 'ta-tool-row', key: tool.name || 'tool-' + toolIndex },
-                  h('div', { className: 'ta-tool-name' },
-                    h('div', { className: 'ta-tool-title' },
-                      h('code', { className: 'ta-code', title: tool.name }, tool.name),
-                      tool.baseline ? h(Badge, { tone: 'teal' }, '常用工具') : null
+            h('div', { className: 'ta-tool-map', role: 'region', 'aria-label': '工具图谱' },
+              h('div', { className: 'ta-tool-map-main' },
+                h('div', { className: 'ta-tool-charts' },
+                  h('div', { className: 'ta-tool-donut-wrap' },
+                    h('div', {
+                      className: 'ta-tool-donut',
+                      role: 'img',
+                      'aria-label': ['allow', 'ask', 'deny', 'pattern', 'unscoped']
+                        .filter((key) => viewStats.status[key])
+                        .map((key) => TOOL_STATUS[key].label + ' ' + viewStats.status[key] + ' 个')
+                        .join('，') || '暂无状态分布',
+                      style: {
+                        background: donutBackground(['allow', 'ask', 'deny', 'pattern', 'unscoped'].map((key) => ({
+                          count: viewStats.status[key],
+                          color: statusTone[key]
+                        })))
+                      }
+                    },
+                      h('div', { className: 'ta-tool-donut-hole' },
+                        h('b', null, formatCount(filtered.length)),
+                        h('small', null, '个工具')
+                      )
                     ),
-                    h(OwnerLine, { item: tool, className: 'ta-tool-owner' })
+                    h('div', { className: 'ta-tool-status-pills' },
+                      ...['allow', 'ask', 'deny', 'pattern', 'unscoped']
+                        .filter((key) => viewStats.status[key] || (session && (key === 'allow' || key === 'ask' || key === 'deny')))
+                        .map((key) => h('div', { className: 'ta-tool-status-pill', key, style: { '--accent': statusTone[key] } },
+                          h('span', null, h('i', { 'aria-hidden': 'true' }), TOOL_STATUS[key].label),
+                          h('b', null, formatCount(viewStats.status[key]))
+                        ))
+                    )
                   ),
-                  h('div', { className: 'ta-tool-risk' },
-                    h(Badge, { tone: riskMeta.tone }, riskMeta.label),
-                    h('span', { className: 'ta-cost', title: '预估成本等级' }, '成本' + (COST[tool.cost] || tool.cost || '未知') + (tool.requiresApproval ? ' · 需审批' : ''))
-                  ),
-                  h('div', { className: 'ta-tool-intents' },
-                    tool.baseline
-                      ? h('span', { className: 'ta-tool-num', style: { color: 'var(--ta-green)' } },
-                          tool.requiresApproval === true || tool.risk === 'high' ? '常用工具，但仍需审批' : '常用工具，默认通过任务匹配')
-                      : required.length ? h(Fragment, null,
-                          ...required.slice(0, 2).map((tag, index) => h('span', { className: 'ta-intent-chip', title: tag, key: tag + ':' + index }, intentLabel(tag))),
-                          required.length > 2 ? h('span', { className: 'ta-intent-more', title: required.slice(2).join(', ') }, '+' + (required.length - 2)) : null
-                        ) : h('span', { className: 'ta-tool-num' }, '需明确授权')
-                  ),
-                  h('span', { className: 'ta-tool-num', title: '每调用一次大约消耗多少 tokens' }, formatCount(tool.estimatedTokens)),
-                  h('span', { className: 'ta-tool-status' },
-                    h(Badge, { tone: stateMeta.tone }, stateMeta.label)
+                  h('div', { className: 'ta-tool-chart-side' },
+                    h('div', {
+                      className: 'ta-risk-bar',
+                      role: 'img',
+                      'aria-label': SOURCE_KEYS.map((key) => SOURCE_META[key].label + ' ' + (viewStats.sources[key] || 0) + ' 项').join('，')
+                    },
+                      ...SOURCE_KEYS.map((key) => {
+                        const count = viewStats.sources[key] || 0;
+                        return count ? h('span', {
+                          key,
+                          style: { width: (count / Math.max(1, filtered.length) * 100) + '%', background: SOURCE_META[key].color },
+                          title: SOURCE_META[key].label + ' · ' + count + ' 项'
+                        }) : null;
+                      })
+                    ),
+                    h('div', { className: 'ta-tool-source-legend' },
+                      ...SOURCE_KEYS.filter((key) => viewStats.sources[key]).map((key) => h('span', {
+                        key,
+                        style: { '--accent': SOURCE_META[key].color }
+                      }, h('i', { 'aria-hidden': 'true' }), SOURCE_META[key].label, ' ', formatCount(viewStats.sources[key])))
+                    )
                   )
-                );
-              })
+                ),
+                h('div', { className: 'ta-tool-islands' },
+                  ...pluginGroups.map((group) => {
+                    const meta = SOURCE_META[group.source] || SOURCE_META.unknown;
+                    const groupCounts = { allow: 0, ask: 0, deny: 0, pattern: 0, unscoped: 0 };
+                    for (const tool of group.tools) {
+                      const key = deriveToolStatus(tool, session, snapshot.config, allowedSet);
+                      if (groupCounts[key] != null) groupCounts[key] += 1;
+                    }
+                    return h('section', {
+                      className: 'ta-tool-island ' + toneClass(meta.tone),
+                      key: group.key
+                    },
+                      h('div', { className: 'ta-tool-island-head' },
+                        h('div', { className: 'ta-tool-island-copy' },
+                          h('strong', { title: group.pluginLabel }, group.pluginLabel),
+                          h('small', null, group.sourceLabel + (group.plugin !== 'unknown' ? ' · ' + group.plugin : ''))
+                        ),
+                        h('span', { className: 'ta-tool-island-count' }, formatCount(group.tools.length) + ' 个')
+                      ),
+                      h('div', { className: 'ta-tool-island-bar', 'aria-hidden': 'true' },
+                        ...['allow', 'ask', 'deny', 'pattern', 'unscoped'].map((key) => groupCounts[key]
+                          ? h('span', {
+                            key,
+                            style: { width: (groupCounts[key] / group.tools.length * 100) + '%', background: statusTone[key] }
+                          })
+                          : null)
+                      ),
+                      h('div', { className: 'ta-tool-nodes' },
+                        ...group.tools.map((tool, toolIndex) => {
+                          const key = deriveToolStatus(tool, session, snapshot.config, allowedSet);
+                          const stateMeta = TOOL_STATUS[key];
+                          const active = selectedTool && selectedTool.name === tool.name;
+                          return h('button', {
+                            type: 'button',
+                            key: tool.name || group.key + '-' + toolIndex,
+                            className: 'ta-tool-node is-' + key,
+                            'aria-pressed': active ? 'true' : 'false',
+                            title: tool.name + ' · ' + stateMeta.label,
+                            onClick: () => setPicked(tool.name)
+                          },
+                            h('i', { 'aria-hidden': 'true' }),
+                            h('code', null, tool.name),
+                            tool.baseline ? h('em', null, '常用') : null
+                          );
+                        })
+                      )
+                    );
+                  })
+                )
+              ),
+              h('aside', { className: 'ta-tool-inspect', 'aria-live': 'polite' },
+                selectedTool ? (() => {
+                  const key = deriveToolStatus(selectedTool, session, snapshot.config, allowedSet);
+                  const stateMeta = TOOL_STATUS[key];
+                  const riskMeta = RISK[selectedTool.risk] || { label: selectedTool.risk || '未知', tone: 'gray' };
+                  const required = Array.isArray(selectedTool.requiresIntent) ? selectedTool.requiresIntent : [];
+                  const needReady = selectedTool.baseline && !(selectedTool.requiresApproval === true || selectedTool.risk === 'high');
+                  const owner = ownerOf(selectedTool);
+                  return h(Fragment, null,
+                    h('p', { className: 'ta-tool-inspect-kicker' }, '当前选中'),
+                    h('div', { className: 'ta-tool-inspect-name' },
+                      h('code', { title: selectedTool.name }, selectedTool.name),
+                      selectedTool.baseline ? h(Badge, { tone: 'teal' }, '常用工具') : null,
+                      h(Badge, { tone: stateMeta.tone }, stateMeta.label)
+                    ),
+                    h(OwnerLine, { item: selectedTool, className: 'ta-tool-owner' }),
+                    h('div', { className: 'ta-tool-inspect-grid' },
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '来源'),
+                        h('b', null, owner.sourceLabel)
+                      ),
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '插件'),
+                        h('b', { title: owner.plugin }, owner.pluginLabel)
+                      ),
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '风险'),
+                        h('b', null, riskMeta.label)
+                      ),
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '成本'),
+                        h('b', null, '成本' + (COST[selectedTool.cost] || selectedTool.cost || '未知'))
+                      ),
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '审批'),
+                        h('b', null, selectedTool.requiresApproval ? '需审批' : '无需审批')
+                      ),
+                      h('div', { className: 'ta-tool-inspect-item' },
+                        h('small', null, '单次预估'),
+                        h('b', null, formatCount(selectedTool.estimatedTokens) + ' tokens')
+                      )
+                    ),
+                    selectedTool.baseline
+                      ? h('p', { className: 'ta-tool-inspect-need' + (needReady ? ' is-ready' : '') },
+                          selectedTool.requiresApproval === true || selectedTool.risk === 'high' ? '常用工具，但仍需审批' : '常用工具，默认通过任务匹配')
+                      : required.length ? h('div', { className: 'ta-tool-intents' },
+                          ...required.map((tag, index) => h('span', { className: 'ta-intent-chip', title: tag, key: tag + ':' + index }, intentLabel(tag)))
+                        ) : h('p', { className: 'ta-tool-inspect-need' }, '需明确授权')
+                  );
+                })() : h('div', { className: 'ta-empty' },
+                  h('strong', null, '点选一个工具'),
+                  h('span', null, '图谱里的色块会在这里展开完整信息。')
+                )
+              )
             ),
-            filtered.length > shown.length ? h('button', {
-              type: 'button',
-              className: 'ta-show-more',
-              onClick: () => setVisible((value) => value + PAGE)
-            }, '再显示 ' + Math.min(PAGE, filtered.length - shown.length) + ' 个（已显示 ' + shown.length + ' / ' + filtered.length + '）', h(Icon, { name: 'chevronDown', size: 14 })) : null,
-            filtered.length > 0 && filtered.length <= shown.length ? h('div', { className: 'ta-toolbar-note', style: { marginTop: '10px', textAlign: 'right' } }, '已显示全部 ' + filtered.length + ' 项') : null
+            h('div', { className: 'ta-tool-map-note' }, '共 ' + formatCount(filtered.length) + ' 个工具，按插件聚成色块图谱')
           ) : h('div', { className: 'ta-empty', style: { marginTop: '4px' } },
             h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'search', size: 20 })),
             h('strong', null, needle ? '没有匹配的工具' : '这个筛选下没有工具'),
@@ -1711,11 +2216,19 @@ window.__ModuleLoader__.load({
       const total = result?.decisions?.length || 0;
       const conditions = Array.isArray(result?.conditions) ? result.conditions : [];
       const filterButtons = [
-        { id: 'all', label: '全部', count: total },
-        { id: 'allow', label: '可以直接用', count: counts.allow },
-        { id: 'ask', label: '需要批准', count: counts.ask },
-        { id: 'deny', label: '未放行', count: counts.deny }
+        { id: 'all', label: '全部', count: total, tone: 'teal' },
+        { id: 'allow', label: '可以直接用', count: counts.allow, tone: 'green' },
+        { id: 'ask', label: '需要批准', count: counts.ask, tone: 'amber' },
+        { id: 'deny', label: '未放行', count: counts.deny, tone: 'red' }
       ];
+      const decisionGroups = [
+        { key: 'allow', label: '可以直接用', tone: 'green' },
+        { key: 'ask', label: '需要批准', tone: 'amber' },
+        { key: 'deny', label: '未放行', tone: 'red' }
+      ].map((group) => ({
+        ...group,
+        items: shownDecisions.filter((decision) => decision.action === group.key)
+      })).filter((group) => group.items.length);
       const engineText = policyValue(result?.intentEngine, { rule: '按固定规则判断', llm: '由模型辅助判断', llm_fallback: '固定规则为主，模型辅助' }, '—');
       const approvalText = policyValue(result?.approvalMode, { ask: '先询问你', deny: '不能批准就拦截' }, '—');
       const contextTitle = result && result.contextSessionId ? sessionTitleOf(result.contextSessionId, sessionTitles) : '';
@@ -1729,7 +2242,7 @@ window.__ModuleLoader__.load({
                 h('h2', { className: 'ta-card-title' }, '调用预演'),
                 h('p', { className: 'ta-card-desc' }, '假设你对 AI 说一句话，看看它会被理解成什么任务、能使用哪些工具、什么情况需要你批准。只做计算，不会真的调用。')
               ),
-              h('span', { className: 'ta-stat-icon ' + toneClass('violet') }, h(Icon, { name: 'flask', size: 17 }))
+              h('span', { className: 'ta-sim-mark ' + toneClass('violet') }, h(Icon, { name: 'flask', size: 17 }))
             ),
             h('form', { className: 'ta-sim-form', onSubmit: handleForm },
               h('label', { className: 'ta-text-label', htmlFor: 'ta-sim-message' },
@@ -1846,26 +2359,35 @@ window.__ModuleLoader__.load({
               ...filterButtons.map((item) => h('button', {
                 type: 'button',
                 key: item.id,
-                className: 'ta-filter',
+                className: 'ta-lens-tile ' + toneClass(item.tone),
                 'aria-pressed': decisionFilter === item.id ? 'true' : 'false',
                 onClick: () => setDecisionFilter(item.id)
-              }, item.label, h('b', null, item.count)))
+              }, h('i', { 'aria-hidden': 'true' }), h('b', null, item.count), h('span', null, item.label)))
             ),
-            shownDecisions.length ? h('div', { className: 'ta-decision-list' },
-              ...shownDecisions.map((decision, index) => {
-                const action = DECISION[decision.action] || { label: decision.action || '未知', tone: 'gray' };
-                return h('div', { className: 'ta-decision', key: decision.tool + ':' + index },
-                  h('div', { className: 'ta-decision-side' },
-                    h('code', { className: 'ta-code', title: decision.tool }, decision.tool),
-                    h(OwnerLine, { item: decision, className: 'ta-decision-owner' })
-                  ),
-                  h(Badge, { tone: action.tone }, action.label),
-                  h('div', { className: 'ta-decision-reason' },
-                    decisionReason(decision),
-                    decision.rule ? h('small', { title: '技术规则代码：' + decision.rule }, ruleLabel(decision.rule)) : null
-                  )
-                );
-              })
+            shownDecisions.length ? h('div', { className: 'ta-sim-board' },
+              ...decisionGroups.map((group) => h('section', { className: 'ta-sim-island ' + toneClass(group.tone), key: group.key },
+                h('div', { className: 'ta-sim-island-head' },
+                  h('strong', null, group.label),
+                  h('span', null, group.items.length + ' 个工具')
+                ),
+                h('i', { className: 'ta-sim-island-bar', 'aria-hidden': 'true' }),
+                h('div', { className: 'ta-sim-tiles' },
+                  ...group.items.map((decision, index) => {
+                    const action = DECISION[decision.action] || { label: decision.action || '未知', tone: 'gray' };
+                    return h('article', { className: 'ta-sim-tile ' + toneClass(action.tone), key: decision.tool + ':' + index },
+                      h('div', { className: 'ta-sim-tile-top' },
+                        h('code', { title: decision.tool }, decision.tool),
+                        h(Badge, { tone: action.tone }, action.label)
+                      ),
+                      h(OwnerLine, { item: decision }),
+                      h('div', { className: 'ta-sim-tile-reason' },
+                        decisionReason(decision),
+                        decision.rule ? h('small', { title: '技术规则代码：' + decision.rule }, ruleLabel(decision.rule)) : null
+                      )
+                    );
+                  })
+                )
+              ))
             ) : h('div', { className: 'ta-empty ta-empty-compact' },
               h('strong', null, total ? '这个筛选下没有工具' : '这句话没有需要调用工具的地方'),
               h('span', null, total ? '切回“全部”可以查看其他工具的结果。' : '可能只需要直接回答，也可能这句话没有涉及任何可用工具。')
@@ -1994,9 +2516,24 @@ window.__ModuleLoader__.load({
         });
       }, [entries, group, query, sessionTitles]);
 
-      const effectiveKey = entries.some((entry) => auditKey(entry) === selectedKey)
+      const uniqueFiltered = useMemo(() => {
+        const map = new Map();
+        for (const entry of filtered) {
+          const key = [entry.event || '', entry.tool || '', entry.decision || '', auditSummary(entry)].join('\0');
+          if (!map.has(key)) map.set(key, { entry, count: 1, keys: [auditKey(entry)] });
+          else {
+            const item = map.get(key);
+            item.count += 1;
+            item.keys.push(auditKey(entry));
+          }
+        }
+        return [...map.values()];
+      }, [filtered]);
+
+      const selectedGroup = uniqueFiltered.find((item) => item.keys.includes(selectedKey)) || null;
+      const effectiveKey = selectedGroup
         ? selectedKey
-        : (entries.length ? auditKey(entries[0]) : null);
+        : (uniqueFiltered.length ? auditKey(uniqueFiltered[0].entry) : (entries.length ? auditKey(entries[0]) : null));
       const selectedEntry = entries.find((entry) => auditKey(entry) === effectiveKey) || null;
       const selectedMeta = selectedEntry ? eventMeta(selectedEntry) : null;
       const selectedDecision = selectedEntry ? decisionMeta(selectedEntry.decision) : null;
@@ -2080,17 +2617,30 @@ window.__ModuleLoader__.load({
                 onChange: (event) => setQuery(event.target.value)
               })
             ),
-            h('span', { className: 'ta-toolbar-note' }, '显示 ' + filtered.length + ' / ' + entries.length + ' 条'),
+            h('span', { className: 'ta-toolbar-note' }, '显示 ' + uniqueFiltered.length + ' 类 · ' + filtered.length + ' / ' + entries.length + ' 条'),
             query ? h('button', { type: 'button', className: 'ta-btn ta-btn-quiet', onClick: () => setQuery('') }, '清除搜索') : null
           ),
-          h('div', { className: 'ta-filters', role: 'group', 'aria-label': '按事件类别筛选' },
-            ...AUDIT_GROUPS.map((item) => h('button', {
-              type: 'button',
-              key: item.id,
-              className: 'ta-filter',
-              'aria-pressed': group === item.id ? 'true' : 'false',
-              onClick: () => setGroup(item.id)
-            }, item.label, h('b', null, groupCounts[item.id] || 0)))
+          h('div', { className: 'ta-audit-dist' },
+            h('div', {
+              className: 'ta-risk-bar ta-audit-bar',
+              role: 'img',
+              'aria-label': AUDIT_GROUPS.filter((item) => item.id !== 'all').map((item) => item.label + ' ' + (groupCounts[item.id] || 0) + ' 条').join('，')
+            },
+              ...AUDIT_GROUPS.filter((item) => item.id !== 'all').map((item) => {
+                const count = groupCounts[item.id] || 0;
+                const total = Math.max(1, entries.length);
+                return count ? h('span', { key: item.id, style: { width: (count / total * 100) + '%', background: item.color }, title: item.label + ' · ' + count + ' 条' }) : null;
+              })
+            ),
+            h('div', { className: 'ta-audit-legend', role: 'group', 'aria-label': '按事件类别筛选' },
+              ...AUDIT_GROUPS.map((item) => h('button', {
+                type: 'button',
+                key: item.id,
+                className: 'ta-audit-legend-item ' + toneClass(item.tone),
+                'aria-pressed': group === item.id ? 'true' : 'false',
+                onClick: () => setGroup(item.id)
+              }, h('i', { 'aria-hidden': 'true' }), item.label, h('b', null, groupCounts[item.id] || 0)))
+            )
           ),
           loading && !entries.length
             ? h('div', { className: 'ta-loading' }, h('span', { className: 'ta-spinner' }), h('span', null, '正在读取调用记录…'))
@@ -2106,11 +2656,12 @@ window.__ModuleLoader__.load({
                     h('strong', null, '没有找到匹配的调用记录'),
                     h('span', null, '试试更短的关键词，或切换到其他类别。')
                   )
-                : h('div', { className: 'ta-audit-list-scroll' },
-                    ...filtered.map((entry, index) => h(AuditRow, {
-                      key: auditKey(entry) + ':' + index,
-                      entry,
-                      active: auditKey(entry) === effectiveKey,
+                : h('div', { className: 'ta-audit-board', role: 'list', 'aria-label': '调用记录图谱' },
+                    ...uniqueFiltered.map((item, index) => h(AuditTile, {
+                      key: auditKey(item.entry) + ':' + index,
+                      entry: item.entry,
+                      count: item.count,
+                      active: item.keys.includes(effectiveKey),
                       onClick: setSelectedKey,
                       now
                     }))
@@ -2340,7 +2891,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ta-shell' },
             h('div', { className: 'ta-loading', role: 'status', 'aria-live': 'polite' },
               h('span', { className: 'ta-spinner', 'aria-hidden': true }),
-              h('strong', { style: { color: 'var(--ta-text)', fontSize: '14px' } }, '正在读取工具使用情况'),
+              h('strong', { style: { color: 'var(--ta-text)', fontSize: '14px' } }, '正在读取 Ai工具门禁看板'),
               h('span', null, '正在整理工具来源、会话权限与调用记录…')
             )
           )
@@ -2353,7 +2904,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'ta-card' },
               h('div', { className: 'ta-error-state', role: 'alert' },
                 h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'alertTriangle', size: 24 })),
-                h('h2', null, '暂时无法读取工具使用情况'),
+                h('h2', null, '暂时无法读取 Ai工具门禁看板'),
                 h('p', null, error || '请确认工具访问插件已启用，或稍后重试。'),
                 h('button', {
                   type: 'button',
@@ -2385,7 +2936,7 @@ window.__ModuleLoader__.load({
                     h('span', null, 'DSH TOOLS ACCESS'),
                     h('span', { className: 'ta-version' }, 'v' + version)
                   ),
-                  h('h1', null, 'AI 工具使用看板'),
+                  h('h1', null, 'Ai工具门禁看板'),
                   h('p', { className: 'ta-subtitle' }, '看清 AI 用了哪个插件的哪个工具，以及为什么可以调用、需要批准或被拦截。')
                 )
               ),
@@ -2498,7 +3049,7 @@ window.__ModuleLoader__.load({
           ),
 
           h('footer', { className: 'ta-footer' },
-            h('span', null, h('b', null, 'AI 工具使用看板'), ' · 看清每次工具调用来自哪个插件、为什么被允许或拦截'),
+            h('span', null, h('b', null, 'Ai工具门禁看板'), ' · 看清每次工具调用来自哪个插件、为什么被允许或拦截'),
             h('span', null, '只读视图，不会调用工具 · 修改规则请到插件配置 · v' + version)
           )
         )
@@ -2533,7 +3084,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: 'tools-access',
           order: 30,
-          label: () => '工具使用'
+          label: () => 'Ai工具门禁'
         }, SidebarIcon));
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',

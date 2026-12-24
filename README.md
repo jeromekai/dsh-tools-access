@@ -8,11 +8,11 @@ DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆
 
 ---
 
-## AI 工具使用看板
+## Ai工具门禁看板
 
 插件内置一个随 DSH Web / Desktop 加载的只读看板，用普通用户能理解的话回答三个问题：**AI 调用了哪个插件的哪个工具、为什么可以或不可以调用、这个会话还剩多少额度。**
 
-![AI 工具使用看板总览](docs/assets/overview.png)
+![Ai工具门禁看板总览](docs/assets/overview.png)
 
 > 预览图由真实客户端渲染，数值为合成示例数据，不代表真实会话或实际策略结果。
 
@@ -152,7 +152,7 @@ npm run live:verify      # 自动判定 3 条：restrict / intent-route / tool_c
 ## 文档
 
 - [docs/DETAIL.md](docs/DETAIL.md) — 功能与配置详解
-- [docs/UI.md](docs/UI.md) — AI 工具使用看板：视图、来源与放行语义、接口与验证
+- [docs/UI.md](docs/UI.md) — Ai工具门禁看板：视图、来源与放行语义、接口与验证
 - [docs/operations.md](docs/operations.md) — 运维与排障
 - [docs/compat-matrix.md](docs/compat-matrix.md) — 与其他门禁插件共存的注意事项
 

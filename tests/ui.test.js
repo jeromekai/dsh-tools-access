@@ -411,7 +411,32 @@ test('总览首屏：先说明插件启用、常用工具授权和四步调用�
   assert.doesNotMatch(source, /插件默认启用，不等于可以随意调用/);
   assert.match(source, /h\('div', \{ className: 'ta-view ta-anim' \},\s*h\(RuleBanner\),\s*h\(StatCards/);
   assert.match(source, /function RuleBanner\(\) \{\s*const steps = \[[\s\S]*?num: '04'[\s\S]*?\n      \];/);
-  assert.match(source, /label: \(\) => '工具使用'/);
+  assert.match(source, /label: \(\) => 'Ai工具门禁'/);
+  assert.match(source, /h\('h1', null, 'Ai工具门禁看板'\)/);
+  assert.match(source, /className: 'ta-tool-map'/);
+  assert.match(source, /ta-tool-node is-/);
+  assert.match(source, /className: 'ta-tool-inspect'/);
+  assert.match(source, /ta-recent-card/);
+  assert.match(source, /syncOverviewLayout/);
+  assert.match(source, /ta-sessions-card/);
+  assert.match(source, /ta-policy-status/);
+  assert.match(source, /ta-policy-pop/);
+  assert.match(source, /防护已开启/);
+  assert.match(source, /ta-recent-board/);
+  assert.match(source, /ta-recent-tile/);
+  assert.match(source, /ta-lens-tile/);
+  assert.match(source, /ta-audit-board/);
+  assert.match(source, /ta-audit-tile/);
+  assert.match(source, /ta-audit-legend/);
+  assert.match(source, /ta-sim-mark/);
+  assert.match(source, /最近重复 /);
+  assert.match(source, /ta-sim-board/);
+  assert.match(source, /ta-sim-tile/);
+  assert.doesNotMatch(source, /ta-audit-row/);
+  assert.doesNotMatch(source, /ta-decision-list/);
+  assert.doesNotMatch(source, /ta-tool-table/);
+  assert.doesNotMatch(source, /ta-tool-card/);
+  assert.doesNotMatch(source, /再显示 /);
   assert.ok(source.includes('这项操作需要你批准后才会执行。'));
   assert.ok(source.includes('这个工具的来源尚未确认，默认不开放。'));
   assert.ok(source.includes('能力 / 使用场景，当前会话没有开放。'));
@@ -464,7 +489,8 @@ test('会话标题：控制台所有会话显示点与服务端原始值保持�
     'const title = session ? sessionTitleOf(session.id, sessionTitles) : \'\';',
     'const title = sessionTitleOf(item.id, sessionTitles);',
     "h('span', { className: 'ta-session-title', title }, title),",
-    "className: 'ta-session-options', role: 'listbox', 'aria-label': '选择要观察的会话'",
+    "role: 'listbox'",
+    "'aria-label': '选择要观察的会话'",
     "tags.slice(0, 4).map((tag) => intentLabel(tag)).filter(Boolean).join(' · ')",
     'const sessionTitle = sessionAvailable ? sessionTitleOf(session.id, sessionTitles) : \'\';',
     "sessionAvailable ? sessionTitle + ' · 会复制它的任务、可用工具和剩余额度' : '当前没有可用的活跃会话'",
@@ -492,6 +518,18 @@ test('会话标题：控制台所有会话显示点与服务端原始值保持�
   assert.match(source, /role: 'option', 'aria-selected': active \? 'true' : 'false'/);
   assert.match(source, /onClick: \(\) => onSelectSession\(item\.id\)/);
   assert.match(source, /正在查看/);
+  assert.doesNotMatch(source, /aria-label': '按场景筛选会话'/);
+  assert.doesNotMatch(source, /'全部场景'/);
+  assert.doesNotMatch(source, /ta-picker-caption/);
+  assert.doesNotMatch(source, /这个场景下没有活跃会话/);
+  assert.match(source, /SESSION_PREVIEW_LIMIT = 3/);
+  assert.match(source, /sessions\.length > SESSION_PREVIEW_LIMIT/);
+  assert.match(source, /'查看更多'/);
+  assert.match(source, /ta-session-list-panel/);
+  assert.match(source, /全部会话/);
+  assert.match(source, /sessions\.slice\(0, SESSION_PREVIEW_LIMIT\)/);
+  assert.doesNotMatch(source, /sessionsExpanded/);
+  assert.doesNotMatch(source, /is-expanded/);
   assert.match(source, /onClick: \(\) => onSelect\(session\.id\)/);
   assert.match(source, /body: JSON\.stringify\(\{ message: input, sessionId: appliesContext \? session\.id : '' \}\)/);
   assert.match(source, /JSON\.stringify\(selectedEntry, null, 2\)/);

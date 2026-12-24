@@ -68,7 +68,6 @@ dsh-tools-access/
 │   ├── audit.js      # JSONL 审计（不记参数内容），走 storageDomain
 │   └── quota.js      # 预算：调用次数 + token 估算双维度
 └── docs/
-    ├── requirements.md
     └── development.md
 ```
 

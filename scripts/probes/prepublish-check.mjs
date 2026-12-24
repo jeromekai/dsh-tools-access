@@ -136,7 +136,6 @@ if (profile && pkg) {
 
 // ---------------------------------------------------------------- 5. 测试与文档一致性
 
-const docs = ['README.md', 'docs/e2e-matrix.md', 'docs/roadmap.md', 'docs/coverage-matrix.md'];
 const testCountMatch = readText(join(ROOT, 'README.md'))?.match(/(\d+) 个文件 \/ (\d+) 项/);
 if (testCountMatch) ok.push(`README 声明测试数：${testCountMatch[1]} 文件 / ${testCountMatch[2]} 项`);
 
