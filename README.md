@@ -54,7 +54,7 @@ DSH 默认把所有工具暴露给模型。代价是：
 | **高风险审批** | `agent_teams`、`schedule_create` 等走审批，不静默执行 |
 | **每轮预算** | 调用次数 + token 双维度，超限拒绝；会话级预算可叠加 |
 | **参数级校验** | 危险路径（穿越/编码/同形字）、危险命令、危险字段名在审批前拒绝 |
-| **完整审计** | 意图、决策、理由、预算余量落 `storageDomain`；**不记录参数原文** |
+| **完整审计** | 意图、决策、理由、预算余量落 `storageDomain`；**不记录参数原文**；按 `auditRetentionLimit`（默认 50000 条）自动轮转最旧记录 |
 
 ## 与同类插件的差异
 
@@ -130,7 +130,7 @@ pnpm add @kaijerome/dsh-tools-access
 ## 测试
 
 ```powershell
-npm test          # 单测/集成：37 文件 / 291 项
+npm test          # 单测/集成：37 文件 / 302 项
 npm run test:e2e  # E2E 矩阵：213 项断言
 npm run test:mutate  # 变异测试：41 个变异体，验证断言非恒真
 ```

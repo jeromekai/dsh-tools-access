@@ -8,6 +8,7 @@ import {
   evaluateTool,
   allowedTools,
   resolveVisibleTools,
+  resolveVisibleToolsDetailed,
 } from '../lib/policy.js';
 
 const registry = createRegistry();
@@ -161,6 +162,31 @@ test('批2：可见工具预算感知包含已用配额与会话预算', () => {
     sessionQuota: { maxCalls: 1, maxTokens: 100000, usedCalls: 1, usedTokens: 0 },
   });
   assert.ok(!session.includes('write'), '会话预算用尽时工具不可见');
+});
+
+test('预算拒绝的原因可被区分，不与其他规则混淆（2026-12-24 修复）', () => {
+  const { reasons } = resolveVisibleToolsDetailed({
+    capabilitySet: ['coding'],
+    registry,
+    available: ['write', 'pwsh'],
+    quota: { maxCalls: 1, maxTokens: 100000, usedCalls: 1, usedTokens: 0 },
+  });
+  // 预算耗尽必须给出可区分的 rule 与文案，而不是退化成笼统的「未在允许列表」。
+  assert.equal(reasons.write.rule, 'budget-not-allowed');
+  assert.match(reasons.write.reason, /预算/);
+  assert.equal(reasons.pwsh.rule, 'budget-not-allowed');
+
+  // 意图不匹配与预算不足是两种不同原因，必须能分开。
+  // 用 agent_teams（非 baseline、requiresIntent=[multi_agent, parallel]）才能落到意图判定；
+  // write 属于 builtin 来源，会先命中 baseline-allow，不适用此处。
+  const { reasons: intentReasons } = resolveVisibleToolsDetailed({
+    capabilitySet: ['simple_qa'],
+    registry,
+    available: ['agent_teams'],
+    quota: { maxCalls: 10, maxTokens: 100000, usedCalls: 0, usedTokens: 0 },
+  });
+  assert.equal(intentReasons.agent_teams.rule, 'intent');
+  assert.match(intentReasons.agent_teams.reason, /需要意图/);
 });
 
 test('常用工具无需命中意图即可放行，但显式禁用、预算和其他插件仍受约束', () => {

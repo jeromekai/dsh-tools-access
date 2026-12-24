@@ -140,6 +140,8 @@ export function apply(ctx, rawConfig = {}) {
     storageDomain: getService('storageDomain'),
     logger,
     domainName: config.auditDomainName,
+    // 审计轮转上限（2026-12-24）。未配置时用 audit.js 的默认 50000 条。
+    retentionLimit: config.auditRetentionLimit,
   });
   if (config.audit !== false) void audit.open();
 
@@ -647,6 +649,15 @@ export function apply(ctx, rawConfig = {}) {
     forgetReloadSnapshot(key);
   }, { global: true });
 
+  // session/disposed：会话被删除/关闭后同步清理看板状态，避免已删除会话的残留条目。
+  ctx.on('session/disposed', (session) => {
+    const key = session && session.id != null ? String(session.id) : '';
+    if (!key) return;
+    const state = states.get(key);
+    if (state) cleanupState(state, { persist: false });
+    forgetReloadSnapshot(key);
+  }, { global: true });
+
   // agent/status：记录 running/idle 以便 inserted 判断是否为同一轮中的补充消息。
   ctx.on('agent/status', ({ agent, status }) => {
     const state = states.get(stateKey(agent));
@@ -1088,13 +1099,17 @@ export function apply(ctx, rawConfig = {}) {
       return { kind: 'deny', reason, info: { name: 'ToolAccessError', code: 'TOOL_NOT_ALLOWED' } };
     }
     if (!state.allowedTools.has(toolName)) {
-        const reason = `工具 ${toolName} 未在本轮允许列表中（意图：${state.intentTags.join(', ')}）`;
+        // 拒绝原因优先使用 visibleReasons 里的具体判定（预算/意图/未登记/显式禁用）。
+        // 旧实现把泛化的「未在本轮允许列表中」作为返回给模型的 reason，导致预算耗尽
+        // 被误读成意图路由问题，排查方向被带偏（2026-12-24 修复）。
         const visibleReason = state.visibleReasons?.[toolName]?.reason;
+        const reason = visibleReason
+          ?? `工具 ${toolName} 未在本轮允许列表中（意图：${state.intentTags.join(', ')}）`;
         setLastDeny(state, { tool: toolName, reason, code: 'TOOL_NOT_ALLOWED' });
         auditEvent(state, 'tool_call', {
           decision: 'deny',
           reason,
-          deny_reason: visibleReason ?? reason,
+          deny_reason: reason,
           visible_reason: visibleReason,
           tool: toolName,
           call_id: exec.callId,
@@ -1611,6 +1626,45 @@ export function apply(ctx, rawConfig = {}) {
         registry,
         states,
         audit,
+        archivedSessionIds: () => {
+          try {
+            const workspaceRegistry = ctx.workspaceRegistry ?? getService('workspaceRegistry');
+            return workspaceRegistry?.archivedSessionIds ?? [];
+          } catch { return []; }
+        },
+        knownSessionIds: async () => {
+          const ids = new Set();
+          let complete = false;
+          try {
+            const sessions = getService('sessions');
+            if (sessions && typeof sessions.list === 'function') {
+              const live = sessions.list();
+              if (Array.isArray(live)) {
+                complete = true;
+                for (const session of live) if (session?.id != null) ids.add(String(session.id));
+              }
+            }
+          } catch (error) {
+            try { logger.warn?.('[tools-access] 读取实时会话失败：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
+          }
+          const persistence = getService('sessionPersistence');
+          if (persistence && typeof persistence.list === 'function') {
+            try {
+              const snapshots = await persistence.list();
+              if (Array.isArray(snapshots)) {
+                complete = true;
+                for (const snapshot of snapshots) {
+                  const id = snapshot?.header?.id ?? snapshot?.id;
+                  if (id != null) ids.add(String(id));
+                }
+              }
+            } catch (error) {
+              try { logger.warn?.('[tools-access] 读取会话存储清单失败，本次跳过已删除会话过滤：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
+              return null;
+            }
+          }
+          return complete ? [...ids] : null;
+        },
         version: '0.1.3',
         logger,
       });
