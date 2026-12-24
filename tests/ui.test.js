@@ -106,6 +106,97 @@ test('UI 快照过滤敏感审计内容并脱敏会话状态', () => {
   assert.equal(AUDIT_SNAPSHOT_LIMIT, 240);
 });
 
+test('UI 快照：归档会话的卡片、调用记录、最近活动与统计一起隐藏', () => {
+  const registry = createRegistry({ read: {}, write: {}, bash: {} });
+  const active = { ...demoState(), sessionId: 'active-session' };
+  const archived = { ...demoState(), sessionId: 'archived-session' };
+  const removed = { ...demoState(), sessionId: 'removed-session' };
+  const states = new Map([
+    ['active-session', active],
+    ['archived-session', archived],
+    ['removed-session', removed],
+  ]);
+  const auditRecent = [
+    { event: 'tool_call', seq: 1, ts: '2026-12-19T01:00:00.000Z', session_id: 'active-session', tool: 'read', decision: 'allow' },
+    { event: 'tool_call', seq: 2, ts: '2026-12-19T01:01:00.000Z', session_id: 'archived-session', tool: 'write', decision: 'deny' },
+    { event: 'tool_call', seq: 3, ts: '2026-12-19T01:02:00.000Z', session_id: 'removed-session', tool: 'bash', decision: 'ask' },
+  ];
+  const snap = buildDashboardSnapshot({
+    config: {}, registry, states, auditRecent,
+    archivedSessionIds: ['archived-session'],
+    knownSessionIds: ['active-session', 'archived-session'],
+  });
+
+  assert.deepEqual(snap.sessions.map((session) => session.id), ['active-session']);
+  assert.deepEqual(snap.audit.map((entry) => entry.seq), [1]);
+  assert.equal(snap.sessions[0].lastActivityAt, '2026-12-19T01:00:00.000Z');
+  assert.equal(snap.stats.activeSessions, 1);
+  assert.equal(snap.stats.restrictedSessions, 1);
+  assert.equal(snap.stats.allowedTools, 2);
+  assert.equal(snap.stats.exposedTools, 2);
+  assert.equal(snap.stats.auditTotal, 1);
+  assert.deepEqual(snap.stats.decisions, { allow: 1, ask: 0, deny: 0 });
+  assert.equal(states.size, 3, '过滤是只读视图，不能改动运行状态');
+
+  // 宿主清单暂时取不到时不能把所有会话都误隐藏，只按归档集合过滤。
+  const fallback = buildDashboardSnapshot({
+    config: {}, registry, states, auditRecent, archivedSessionIds: ['archived-session'], knownSessionIds: null,
+  });
+  assert.deepEqual(fallback.sessions.map((session) => session.id).sort(), ['active-session', 'removed-session']);
+});
+
+test('控制台路由：归档集合变化后快照立即同步，不依赖会话状态是否还在', async () => {
+  const registry = createRegistry({ read: {}, write: {}, bash: {} });
+  const active = { ...demoState(), sessionId: 'active-session' };
+  const removed = { ...demoState(), sessionId: 'removed-session' };
+  const states = new Map([['active-session', active], ['removed-session', removed]]);
+  const archived = [];
+  let known = ['active-session', 'removed-session'];
+  const handler = createUiHandler({
+    config: {},
+    registry,
+    states,
+    audit: {
+      recent: [
+        { event: 'tool_call', seq: 1, ts: '2026-12-19T01:00:00.000Z', session_id: 'active-session', tool: 'read', decision: 'allow' },
+        { event: 'tool_call', seq: 2, ts: '2026-12-19T01:01:00.000Z', session_id: 'removed-session', tool: 'bash', decision: 'deny' },
+      ],
+      flush: async () => {},
+    },
+    archivedSessionIds: () => archived,
+    knownSessionIds: async () => known,
+  });
+
+  const before = (await call(handler, 'GET', '/overview')).json().data;
+  assert.equal(before.sessions.length, 2);
+  assert.equal(before.audit.length, 2);
+  assert.deepEqual(before.stats.decisions, { allow: 1, ask: 0, deny: 1 });
+
+  archived.push('removed-session');
+  const after = (await call(handler, 'GET', '/overview')).json().data;
+  assert.deepEqual(after.sessions.map((session) => session.id), ['active-session']);
+  assert.deepEqual(after.audit.map((entry) => entry.seq), [1]);
+  assert.equal(after.stats.activeSessions, 1);
+  assert.equal(after.stats.auditTotal, 1);
+  assert.deepEqual(after.stats.decisions, { allow: 1, ask: 0, deny: 0 });
+  assert.equal(states.size, 2);
+
+  // 永久删除的会话可能连归档集合也不包含：只要宿主的真实会话清单没有它，就继续隐藏。
+  archived.length = 0;
+  known = ['active-session'];
+  const deleted = (await call(handler, 'GET', '/overview')).json().data;
+  assert.deepEqual(deleted.sessions.map((session) => session.id), ['active-session']);
+  assert.deepEqual(deleted.audit.map((entry) => entry.seq), [1]);
+  assert.equal(deleted.stats.auditTotal, 1);
+  assert.deepEqual(deleted.stats.decisions, { allow: 1, ask: 0, deny: 0 });
+
+  // 会话仍存在于宿主清单时（例如取消归档）恢复显示；清单不可用（null）时不误隐藏。
+  known = ['active-session', 'removed-session'];
+  assert.equal((await call(handler, 'GET', '/overview')).json().data.sessions.length, 2);
+  known = null;
+  assert.equal((await call(handler, 'GET', '/overview')).json().data.sessions.length, 2);
+});
+
 test('UI 快照标明每个工具来自哪个插件，并区分常用工具与第三方扩展', () => {
   const registry = createRegistry();
   const snap = buildDashboardSnapshot({ config: {}, registry, states: new Map(), auditRecent: [] });
@@ -371,7 +462,10 @@ test('会话标题：控制台所有会话显示点与服务端原始值保持�
     "title: '切换到会话 ' + title",
     "h('span', { className: 'ta-session-title', title }, title),",
     'const title = session ? sessionTitleOf(session.id, sessionTitles) : \'\';',
-    "sessionTitleOf(item.id, sessionTitles) + ' · ' + (item.scenario || '默认场景')",
+    'const title = sessionTitleOf(item.id, sessionTitles);',
+    "h('span', { className: 'ta-session-title', title }, title),",
+    "className: 'ta-session-options', role: 'listbox', 'aria-label': '选择要观察的会话'",
+    "tags.slice(0, 4).map((tag) => intentLabel(tag)).filter(Boolean).join(' · ')",
     'const sessionTitle = sessionAvailable ? sessionTitleOf(session.id, sessionTitles) : \'\';',
     "sessionAvailable ? sessionTitle + ' · 会复制它的任务、可用工具和剩余额度' : '当前没有可用的活跃会话'",
     "const contextTitle = result && result.contextSessionId ? sessionTitleOf(result.contextSessionId, sessionTitles) : '';",
@@ -383,6 +477,8 @@ test('会话标题：控制台所有会话显示点与服务端原始值保持�
     '}, [entries, group, query, sessionTitles]);',
   ];
   for (const snippet of fromSession) assert.ok(source.includes(snippet), '会话标题显示点缺失：' + snippet);
+  assert.doesNotMatch(source, /id: 'ta-session-select'/);
+  assert.doesNotMatch(source, /id: 'ta-scenario-select'/);
 
   // 人读标签不再截断会话 ID；原始 ID 只保留给选择值、key、请求上下文与脱敏原始 JSON。
   assert.doesNotMatch(source, /shortId\(session\.id\)/);
@@ -392,7 +488,10 @@ test('会话标题：控制台所有会话显示点与服务端原始值保持�
   assert.doesNotMatch(source, /title: session\.id/);
   assert.doesNotMatch(source, /title: result\.contextSessionId/);
   assert.doesNotMatch(source, /title: String\(value\) \}, shortId/);
-  assert.match(source, /h\('option', \{ key: item\.id, value: item\.id \},/);
+  assert.doesNotMatch(source, /h\('option', \{ key: item\.id, value: item\.id \},/);
+  assert.match(source, /role: 'option', 'aria-selected': active \? 'true' : 'false'/);
+  assert.match(source, /onClick: \(\) => onSelectSession\(item\.id\)/);
+  assert.match(source, /正在查看/);
   assert.match(source, /onClick: \(\) => onSelect\(session\.id\)/);
   assert.match(source, /body: JSON\.stringify\(\{ message: input, sessionId: appliesContext \? session\.id : '' \}\)/);
   assert.match(source, /JSON\.stringify\(selectedEntry, null, 2\)/);

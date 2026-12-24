@@ -270,6 +270,20 @@ window.__ModuleLoader__.load({
 .ta-select:hover:not(:disabled){border-color:var(--ta-border-strong)}
 .ta-select:disabled{opacity:.52;cursor:default}
 .ta-select-chevron{position:absolute;top:50%;right:10px;color:var(--ta-muted);pointer-events:none;transform:translateY(-50%)}
+.ta-session-picker{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.ta-session-picker .ta-filter-row{margin-bottom:0}
+.ta-session-picker .ta-filters{margin-bottom:0}
+.ta-picker-caption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+.ta-session-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;max-height:300px;overflow-y:auto;padding:1px}
+.ta-session-option{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 11px;border:1px solid var(--ta-border);border-radius:12px;background:color-mix(in srgb,var(--ta-surface-2) 60%,transparent);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.ta-session-option:hover{border-color:var(--ta-border-strong);background:var(--ta-surface-2)}
+.ta-session-option[aria-selected="true"]{border-color:color-mix(in srgb,var(--ta-accent) 50%,var(--ta-border));background:linear-gradient(120deg,color-mix(in srgb,var(--ta-accent) 11%,var(--ta-surface-2)),var(--ta-surface-2) 72%);box-shadow:inset 3px 0 0 var(--ta-accent)}
+.ta-session-option-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ta-session-option-goal{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ta-text);font-size:11.5px;line-height:1.55}
+.ta-session-option-foot{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;color:var(--ta-muted);font-size:10.5px;line-height:1.5}
+.ta-session-option-foot b{color:var(--ta-text);font-variant-numeric:tabular-nums}
+.ta-session-option-check{color:color-mix(in srgb,var(--ta-accent) 76%,var(--ta-text));font-weight:650}
+.ta-session-option-time{margin-left:auto;font-variant-numeric:tabular-nums}
 .ta-context-panel{margin-top:14px;padding:14px;border:1px solid var(--ta-border);border-radius:14px;background:color-mix(in srgb,var(--ta-surface-2) 46%,transparent)}
 .ta-context-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(190px,.9fr);gap:15px;align-items:start}
 .ta-context-bottom{display:flex;flex-direction:column;gap:8px;margin-top:13px}
@@ -1358,11 +1372,28 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('');
       const [status, setStatus] = useState('all');
       const [source, setSource] = useState('all');
+      const [scenario, setScenario] = useState('all');
       const [visible, setVisible] = useState(30);
       const PAGE = 30;
       const tools = snapshot.tools || [];
       const allowedSet = useMemo(() => new Set(session?.allowedTools || []), [session]);
       const needle = query.trim().toLowerCase();
+      const scenarioOf = (item) => item.scenario || '默认场景';
+      const scenarioNames = useMemo(() => {
+        const names = [];
+        for (const item of sessions) {
+          const name = scenarioOf(item);
+          if (!names.includes(name)) names.push(name);
+        }
+        return names.sort((a, b) => a.localeCompare(b, 'zh-CN'));
+      }, [sessions]);
+      const scenarioSessions = useMemo(() => sessions.filter((item) => scenario === 'all' || scenarioOf(item) === scenario), [sessions, scenario]);
+      const shownSessionId = scenarioSessions.some((item) => session && item.id === session.id)
+        ? session.id
+        : (scenarioSessions[0] ? scenarioSessions[0].id : '');
+      useEffect(() => {
+        if (scenario !== 'all' && !scenarioNames.includes(scenario)) setScenario('all');
+      }, [scenario, scenarioNames]);
 
       const searchMatched = useMemo(() => tools.filter((tool) => {
         if (!needle) return true;
@@ -1431,22 +1462,65 @@ window.__ModuleLoader__.load({
             ),
             session ? h('span', { className: 'ta-chip ta-accent-teal' }, '可用 ' + session.allowedCount + ' / ' + session.offeredCount + ' 个工具') : null
           ),
-          h('div', { className: 'ta-context-toolbar' },
-            h('label', { className: 'ta-toolbar-label', htmlFor: 'ta-session-select' }, '当前会话'),
-            h('div', { className: 'ta-select-wrap' },
-              h('select', {
-                id: 'ta-session-select',
-                className: 'ta-select',
-                value: session ? session.id : '',
-                disabled: !sessions.length,
-                onChange: (event) => onSelectSession(event.target.value || null),
-                'aria-label': '选择要观察的会话'
-              },
-                sessions.length ? sessions.map((item) => h('option', { key: item.id, value: item.id }, sessionTitleOf(item.id, sessionTitles) + ' · ' + (item.scenario || '默认场景') + ' · 可用 ' + item.allowedCount + ' 个工具')) : h('option', { value: '' }, '暂无活跃会话')
-              ),
-              h(Icon, { name: 'chevronDown', size: 14, className: 'ta-select-chevron' })
+          h('div', { className: 'ta-session-picker' },
+            h('div', { className: 'ta-filter-row' },
+              h('span', { className: 'ta-filter-caption' }, '场景'),
+              h('div', { className: 'ta-filters', role: 'group', 'aria-label': '按场景筛选会话' },
+                h('button', {
+                  type: 'button', className: 'ta-filter',
+                  'aria-pressed': scenario === 'all' ? 'true' : 'false',
+                  onClick: () => {
+                    setScenario('all');
+                    onSelectSession(sessions[0] ? sessions[0].id : null);
+                  }
+                }, '全部场景', h('b', null, formatCount(sessions.length))),
+                ...scenarioNames.map((name) => h('button', {
+                  type: 'button', key: name, className: 'ta-filter',
+                  'aria-pressed': scenario === name ? 'true' : 'false',
+                  onClick: () => {
+                    setScenario(name);
+                    const first = sessions.find((item) => scenarioOf(item) === name);
+                    onSelectSession(first ? first.id : null);
+                  }
+                }, name, h('b', null, formatCount(sessions.filter((item) => scenarioOf(item) === name).length))))
+              )
             ),
-            h('span', { className: 'ta-toolbar-note' }, session ? '最近活动 ' + timeAgo(session.lastActivityAt, now) : '接入会话后可查看它的实时可用工具面')
+            h('div', { className: 'ta-picker-caption' },
+              h('span', { className: 'ta-toolbar-label' }, '选择要观察的会话'),
+              h('span', { className: 'ta-toolbar-note' }, session ? '正在查看 · 最近活动 ' + timeAgo(session.lastActivityAt, now) : '接入会话后可查看它的实时可用工具面')
+            ),
+            scenarioSessions.length ? h('div', { className: 'ta-session-options', role: 'listbox', 'aria-label': '选择要观察的会话' },
+              ...scenarioSessions.map((item) => {
+                const title = sessionTitleOf(item.id, sessionTitles);
+                const active = item.id === shownSessionId;
+                const tags = Array.isArray(item.intentTags) ? item.intentTags : [];
+                return h('button', {
+                  key: item.id, type: 'button', role: 'option', 'aria-selected': active ? 'true' : 'false',
+                  className: 'ta-session-option',
+                  title: '查看会话 ' + title,
+                  onClick: () => onSelectSession(item.id)
+                },
+                  h('span', { className: 'ta-session-option-top' },
+                    h('span', { className: 'ta-session-title', title }, title),
+                    h('span', { className: 'ta-chip ta-chip-tiny ta-accent-blue' }, scenarioOf(item))
+                  ),
+                  h('span', { className: 'ta-session-option-goal' },
+                    tags.length
+                      ? tags.slice(0, 4).map((tag) => intentLabel(tag)).filter(Boolean).join(' · ')
+                      : '还在判断这个会话要做什么'
+                  ),
+                  h('span', { className: 'ta-session-option-foot' },
+                    h('span', null, '可用 ', h('b', null, formatCount(item.allowedCount)), ' / ' + formatCount(item.offeredCount) + ' 个工具'),
+                    item.isRestricted ? h('span', null, '范围受限') : null,
+                    h('span', { className: 'ta-session-option-time' }, timeAgo(item.lastActivityAt, now)),
+                    active ? h('span', { className: 'ta-session-option-check' }, '正在查看') : null
+                  )
+                );
+              })
+            ) : h('div', { className: 'ta-empty', style: { minHeight: '96px' } },
+              h('strong', null, '这个场景下没有活跃会话'),
+              h('span', null, '换一个场景，或等 AI 开始工作后再回来看看。')
+            )
           ),
           session ? h('div', { className: 'ta-context-panel' },
             h(SessionFacts, { session, columns: true }),
@@ -2211,6 +2285,12 @@ window.__ModuleLoader__.load({
         const timer = window.setInterval(() => setNow(Date.now()), 30000);
         return () => window.clearInterval(timer);
       }, []);
+
+      // 会话被删除/归档后快照会移除它：清掉已失效的选中项，避免继续指向旧会话。
+      useEffect(() => {
+        if (!selectedSessionId || !snapshot || !Array.isArray(snapshot.sessions)) return;
+        if (!snapshot.sessions.some((session) => session.id === selectedSessionId)) setSelectedSessionId('');
+      }, [snapshot, selectedSessionId]);
 
       const sessions = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
       const tools = snapshot && Array.isArray(snapshot.tools) ? snapshot.tools : [];
