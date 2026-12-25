@@ -158,3 +158,74 @@ enhancedBackend:
 ## 12. 元工具网关暂缓（Phase 12B，已知限制）
 
 - 维持暂缓，不实现绕过 `restrict` 的转发；唯一详细来源见 `docs/DETAIL.md` 的「已知限制」元工具网关条目，本文仅作交叉引用，不重复决策依据。
+## 13. 周期预算、纠偏建议与审计检索（2026-12-24）
+
+- 配置 `dailyBudget` / `monthlyBudget`（`{ maxCalls, maxTokens, warnRatio }`）启用周期预算，按本地自然日 / 自然月滚动；未配置时返回 null，不影响既有判定。插件启动时用审计中当前周期 `tool_call` 且 `decision=allow` 的记录重建用量；审计不可用时降级为内存计数。
+- `GET /api/tools-access/overview` 的 `data` 新增：`usage`（全量 `total / byTool / bySession / byDay` 聚合，仅统计 `tool_call` 且排除归档会话）、`periodBudget`（当前日 / 月周期的限额与已用量）、`remediation`（最近拒绝调用的纠偏建议）。
+- 新增只读接口：`GET /api/tools-access/audit`（`page` / `pageSize` / `event` / `decision` / `tool` / `sessionId` / `q` / `order`，分页返回，并附带当页 `remediation`）与 `GET /api/tools-access/audit/export`（同筛选条件，JSONL 附件）。均要求已认证、无副作用。
+- 看板版本号改为从 `package.json` 读取，不再保留 `index.js` 里的硬编码。
+
+## 14. 轮预算续期（2026-12-24，解决长任务工具调用次数不够）
+
+- 配置 `budgetRenewal: { enabled: true, maxRenewals: 5 }`。开启后：本轮 `state.quota` 的 `maxCalls` / `maxTokens` 耗尽时，自动再加一份当前场景生效的轮预算（`state.effectiveBudget`），每次续期写 `budget_renewal` 审计（含 `renewal / max_renewals / added_calls / added_tokens / budget_before / budget_after / event_detail`）。
+- 两处触发：`agent/pre-step` 在 `recomputeAllowedAndRestrict` 之前检查已耗尽（否则预算会把可见工具全部隐藏）；`tools/pre-execute` 在 `consume` 前检查下一次调用会否超限（处理同一步内并行多次工具调用）。
+- 约束：只扩“轮预算”，不突破 `sessionBudget` / `dailyBudget` / `monthlyBudget`（这些仍按原逻辑拒绝），也不跳过审批/能力/参数校验；每轮最多 `maxRenewals` 次（`0–50`），默认关闭；仓库 `cordis.patch.yml` 默认 `enabled: true, maxRenewals: 5`（默认预算下最多约 360 次 / 360k token 每轮）。
+- 需要真正升高初始额度时仍可调 `budget.maxCalls` / `maxTokens` 或用 `scenarios.<intent>.budget` 覆盖；续期按当前生效的场景预算数额追加。
+- 审计事件名：`budget_renewal`，`decision: 'renew'`。
+
+### 14.1 P1 追加（2026-12-24）
+
+- 软限自动续租：`pre-step` 达到 `warnRatio`（默认 80%）即预警并调用续期，不再等 `maxCalls`/`maxTokens` 耗尽。续期还受 `sessionBudget` 树余额与 `dailyBudget`/`monthlyBudget` 全局硬限约束。
+- `maxRenewals: null` 表示无限续期，但必须同时设置 `allowUnlimitedRenewals: true` 且 `dailyBudget` 或 `monthlyBudget` 至少一个非 null，否则 `validateConfig` 报错、插件启动失败。仅开启有限续期但无全局硬预算时给启动警告。
+- `sessionBudget` 现在是**会话树预算**：子 Agent 的 `header.parentSession` 指向父会话时，共享父树的同一份 `sessionQuota`（子 Agent 自己的轮配额仍独立）。
+- 硬限错误：会话树 / 日 / 月预算拒绝返回 `code: 'BUDGET_HARD_LIMIT'`，并带 `scope`、`limit {calls,tokens}`、`current {calls,tokens}`、`resetAt`（日/月为下次重置的 ISO 时间，会话树为 null）、`estimated`、`canRequestIncrease`、`increaseHint`；同时写 `budget_hard_limit` 审计。轮预算自身耗尽（续期次数用尽）也返回 `BUDGET_HARD_LIMIT`（`scope:'task_lease'`, `reason:'renewals_exhausted'`, `canRequestIncrease:true`），不再返回无结构的 `BUDGET_EXCEEDED`。
+- 上述缺口随后已实现：SQLite 持久化账本见 §14.2；真实用量、任务租约 TTL、p90 校准与自检见 §14.3。
+
+
+### 14.2 P2 持久化账本（2026-12-24）
+
+- 新增 `lib/ledger.js`：SQLite（Node 内置 `node:sqlite`）WAL 账本，表 `sessions / buckets / reservations / ledger_events`。默认路径 `$DSH_HOME/storages/tools_access_ledger/ledger.sqlite`，可用环境变量 `DSH_TOOLS_ACCESS_LEDGER` 覆盖（测试用 `:memory:`）。
+- 账本与审计独立：`audit:false` 时仍记录。每次放行前在 `tools/pre-execute` 调用 `ledger.reserve`（`BEGIN IMMEDIATE` 事务，跨连接/跨进程锁），成功后在 `tools/result` 调用 `ledger.commit`；审批拒绝则 `ledger.rollback`；未提交预留按 `reservationTtlMs`（默认 10 分钟）TTL 过期回收。
+- 账本 bucket：`daily:<YYYY-MM-DD>`、`monthly:<YYYY-MM>`、`tree:<rootSessionId>`。`reserve` 用 `config.dailyBudget`、`config.monthlyBudget`、`config.sessionBudget` 作为硬限；账本里这些限已满时返回 `BUDGET_HARD_LIMIT`（`source:'ledger'`）。`sessions.parent_session_id / root_session_id` 记录子 Agent 归属，子消耗进入父 root 的 tree bucket。
+- 估算账：`buckets.used_tokens`（每次 reserve 的 estimated 在 commit 后转入 used）；实际账：`used_tokens_actual` 已改为由宿主的 provider usage 入账（见 §14.3）。`commit(actualTokens)` 仍兼容手工传值；index.js 不再用输出字符数估算冒充实际用量。
+- 幂等：同一 callId 重复 commit/rollback 不重复计数；已 commit 不可 rollback。过期预留由下一次 reserve/open 时 `recoverExpired` 回收。
+- 显式增额路径：硬限错误返回 `canRequestIncrease` / `increaseHint`；运维可提高配置中的 `dailyBudget` / `monthlyBudget` / `sessionBudget` / `taskLeaseTtlMs` 后重载。`继续` 仅恢复任务租约，绝不重置会话树与日/月硬限；不提供绕过审批的隐式加额指令。
+
+
+### 14.3 真实用量、p90 校准与任务租约（2026-12-24）
+
+- **真实用量账**：通过 `session/event` 监听 `assistant/message.data.usage`（provider 报告），在 `turn/end` 把本轮实际 token 汇总到 SQLite `usage_samples`，同时累加日/月/会话树 bucket 的 `used_tokens_actual`。`commit()` 的 `used_tokens` 仍是预留估算账；不再用“输出字符数 ÷ 4”冒充实际账（它只保留在审计字段 `output_tokens_estimated` 中）。
+- **初始租约校准（p90）**：`budgetCalibration` 默认 `{ enabled: true, minSamples: 5, safetyFactor: 1.2, maxMultiplier: 4 }`。按 `模型 × 思考强度 × 任务类型` 分组，历史实际轮用量达到 `minSamples` 后用 p90 × safetyFactor 放大初始租约，只放大不缩小配置底档，并受 `maxMultiplier` 封顶；冷启动仍使用保守的配置底档。校准写 `budget_calibration` 审计。
+- **任务租约 TTL**：`taskLeaseTtlMs` 默认 1800000（30 分钟），0 关闭。新一轮（或发送“继续”）重新起租；`budgetRenewal` 续期时滚动延长 TTL，次数仍只由 `maxRenewals` 控制。TTL 过期时工具调用返回结构化 `BUDGET_HARD_LIMIT`（`scope:'task_lease'`, `canRequestIncrease:true`）；“继续”只换新任务租约，不会清零日/月/会话树硬限。
+- **配置/部署自检**：`node scripts/self-check.mjs`（可加 `--json`）检查 profile 副本与源码是否一致（旧副本/漏同步 `lib`）、`cordis.patch.yml`/`cordis.yml` 是否把 tools-access 标成 `disabled: true`、以及 `budgetRenewal.enabled=true` 时 `dailyBudget`/`monthlyBudget` 是否至少有一个正的全局硬限。任一项失败退出码为 1；建议每次同步 profile 后运行。源码目录可用 `DSH_TOOLS_ACCESS_WORKSPACE` 覆盖，profile 用 `DSH_HOME`/`DSH_PROFILE` 定位。
+
+
+### 14.4 审计热重载序号保护（2026-12-24 实机修复）
+
+- 现象：插件热重载后 `storageDomain` 的 `table.keys()` 可能落后于磁盘 entries 目录（实机历史最大 9112，keys 只看到 8197），`open()` 用 `max+1` 会从 8198 起重写历史审计文件。
+- 影响：本次修复前热重载序号回退已把旧审计 `8186–8500` 区段中约 294 条历史记录回写覆盖（无法自动还原）；修复后新记录从目录最大序号之后续写，不再覆盖。
+- 修复：`createAudit` 增加 `auditDirectory` 选项；index.js 传入 `$DSH_HOME/storages/<auditDomainName>/entries`（或用 `DSH_TOOLS_ACCESS_AUDIT_DIR` 覆盖）。`open()` 取 `table.keys()` 与目录实际最大数字文件名的较大值再 +1，从而只续写、不覆盖。回归测试见 `tests/audit-seq-race.test.js`。
+
+
+### 14.5 2026-12-24 23:05 预算收尾修复
+
+- **p90 校准保留到同轮后续 step**：上一版只在 `isNewTurn` 时应用校准，但每个 `pre-step` 都把 `state.effectiveBudget` 重置为未校准底档；导致同轮第 2 个 step 续期按底档而不是 p90 校准额度追加。现在每个 step 都按当前场景重算校准后的 `effectiveBudget`，`budget_calibration` 审计仍只在新轮写一次。回归：集成测试「p90 校准在同轮后续 step 不会退回底档」。
+- **真实轮用量幂等**：`ledger.recordTurnUsage` 现在按 `(session_id, turn)` 去重；`turn/end` 重放/重复通知不会二次增加 `used_tokens_actual` 或重复插入 `usage_samples`。回归：`ledger` 单测。
+- **taskLeaseTtlMs 字符串 0**：`taskLeaseTtlMs: '0'` 现在正确规范为 `0`（关闭 TTL），与数字 `0` 一致；不会回退到默认 30 分钟。
+- 单测总数更新为 **327 pass / 0 fail**；最新版已同步 profile 并通过 `self-check`。
+
+
+### 14.6 2026-12-24 23:20 对齐补齐：审批路径也必须计量
+
+- **高风险/增强后端审批不再绕过预算与账本**：DSH 管线在 `tools/pre-execute` 返回 `ask` 后，用户批准不会重新进入 pre-execute（只跑 guard + 工具）。旧实现提前 return ask，批准后的调用完全没有 reserve/consume；现在审批 ask 延后到预算检查通过后返回，返回 ask 前已完成内存配额 consume 与 SQLite `ledger.reserve`，批准后由 `tools/result` 正常 commit，拒绝则回滚配额/账本/周期用量。
+- **`onBudgetExceeded:'ask'` 不能绕过硬限**：仅轮预算不足（可续期租约）允许转审批；会话树 / 日 / 月硬限、任务租约 TTL、账本硬限始终返回 `BUDGET_HARD_LIMIT`，不再被 ask 分支放行。轮预算 ask 批准路径保留 `ledgerReserved` 预留，批准后 commit，拒绝后 rollback。
+- **账本 callId 重试**：`reserve` 遇到同一 callId 的 `rolled_back` / `expired` 旧记录时，会释放旧预留后重新 reserve；避免重试时返回非 ok 但调用方继续执行导致漏记账。`committed` / `reserved` 仍幂等返回。
+- **轮预算耗尽统一硬限结构**：当额度用完且 `maxRenewals` 无法再续期时，`tools/pre-execute` 返回 `BUDGET_HARD_LIMIT`（`scope:'task_lease'`, `reason:'renewals_exhausted'`, `canRequestIncrease:true`），带可操作的增额/“继续”提示，不再返回 `BUDGET_EXCEEDED`。
+- 单测总数 **331 pass / 0 fail**；最新版已同步 profile、通过 self-check，并已热重载验证审计序号不回退。
+
+
+### 14.7 跨进程崩溃恢复自动化（2026-12-24）
+
+- `tests/ledger.test.js` 新增真实子进程用例：子进程打开 SQLite 账本、`reserve` 一笔调用后直接 `process.exit(0)`（不 `close`），父进程用全新连接确认预留仍为 `reserved`，按 TTL `recoverExpired` 回收为 `expired`，随后同一每日硬限下可继续 `reserve` 并 `commit`。
+- 这补上了真实跨进程崩溃/孤儿预留回收验证；并发竞争仍由双连接与多条目测试覆盖，子 Agent 预算汇总由集成测试与 ledger 会话树测试覆盖。
+- 自动化验证总数：单测 **332 pass / 0 fail**（40 个测试文件）；e2e **221/221**；mutation **40 killed / 0 survived**；self-check PASS。

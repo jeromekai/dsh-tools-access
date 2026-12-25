@@ -4,6 +4,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   applyUpgradeSignals,
   HIGH_RISK_TAGS,
@@ -34,6 +37,17 @@ import {
   setQuotaBudget,
 } from './lib/quota.js';
 import { createAudit } from './lib/audit.js';
+import { openLedger, defaultLedgerPath } from './lib/ledger.js';
+import { calibrateTurnBudget, primaryTaskType, routeParts } from './lib/calibration.js';
+import {
+  createPeriodBudgets,
+  checkPeriodBudgets,
+  consumePeriodBudgets,
+  rollbackPeriodBudgets,
+  recordPeriodUsage,
+  seedPeriodBudgets,
+  periodBudgetView,
+} from './lib/period-budget.js';
 import { diagnoseCompatDetailed } from './lib/compat.js';
 import { normalizeConfig, validateConfig, effectiveForIntent } from './lib/config.js';
 import { dryRun, statusSnapshot, predictLlmFallback } from './lib/ops.js';
@@ -52,6 +66,12 @@ import {
 
 export const name = 'dsh-tools-access';
 export const inject = ['tools'];
+
+// 看板与审计页显示的版本号从 package.json 读取，不再维护第二份硬编码。
+let PACKAGE_VERSION = '0.0.0';
+try {
+  PACKAGE_VERSION = String(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || '0.0.0');
+} catch { /* 读取失败时退回 0.0.0，不影响插件运行 */ }
 
 // 插件热重载会重新执行 apply()：旧闭包里的 states 随之丢失，正在进行的同一轮会被重置成
 // 入口默认 simple_qa（2026-12-19 实机：改 profile 触发重载后 cua_run_code/pwsh 被拒）。
@@ -87,6 +107,11 @@ function rememberReloadSnapshot(state) {
       step: state.step ?? null,
       quota: state.quota ? { ...state.quota } : null,
       sessionQuota: state.sessionQuota ? { ...state.sessionQuota } : null,
+      budgetRenewals: Number(state.budgetRenewals) || 0,
+      leaseStartedAt: state.leaseStartedAt ?? null,
+      leaseExpiresAt: state.leaseExpiresAt ?? null,
+      modelSelection: state.modelSelection && typeof state.modelSelection === 'object' ? { ...state.modelSelection } : null,
+      turnActual: state.turnActual ? { ...state.turnActual } : null,
       savedAt: Date.now(),
     };
     if (existing && existing.savedAt > snapshot.savedAt) return;
@@ -140,13 +165,48 @@ export function apply(ctx, rawConfig = {}) {
     storageDomain: getService('storageDomain'),
     logger,
     domainName: config.auditDomainName,
+    // storageDomain 的 table.keys() 在热重载后可能落后于磁盘；目录扫描可防止 seq 回退覆盖旧审计。
+    auditDirectory: process.env.DSH_TOOLS_ACCESS_AUDIT_DIR
+      || path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', config.auditDomainName, 'entries'),
     // 审计轮转上限（2026-12-24）。未配置时用 audit.js 的默认 50000 条。
     retentionLimit: config.auditRetentionLimit,
   });
   if (config.audit !== false) void audit.open();
 
+  // P2：持久化原子账本（SQLite WAL），与审计相互独立；审计关闭也照常记账。
+  // 测试环境用内存库隔离（需要落盘测试时用 DSH_TOOLS_ACCESS_LEDGER 指向临时文件）。
+  let ledger = null;
+  try {
+    const ledgerPath = process.env.DSH_TOOLS_ACCESS_LEDGER || (process.env.NODE_TEST_CONTEXT ? ':memory:' : defaultLedgerPath());
+    ledger = openLedger({ path: ledgerPath });
+    ledger.recoverExpired();
+  } catch (error) {
+    ledger = null;
+    try { logger.warn?.('[tools-access] 持久化账本打开失败，退回仅内存预算：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
+  }
+
+  // 成本治理（0.6）：按自然日 / 自然月的周期预算；未配置时为 null，不参与任何判定。
+  // 首次使用前用审计里的已放行调用重建当前周期用量，避免「重启即清零」绕过预算。
+  const periodBudgets = createPeriodBudgets(config);
+  let periodHydration = null;
+  function ensurePeriodBudgetsReady() {
+    if (!periodBudgets) return Promise.resolve();
+    if (!periodHydration) {
+      periodHydration = (async () => {
+        try {
+          await audit.flush();
+          const entries = typeof audit.listEntries === 'function' ? audit.listEntries() : audit.recent;
+          seedPeriodBudgets(periodBudgets, entries, config, Date.now());
+        } catch { /* 审计不可用时降级为内存计数 */ }
+      })();
+    }
+    return periodHydration;
+  }
+
   /** @type {Map<string, any>} 会话/Agent 状态 */
   const states = new Map();
+  /** 会话树根 → 共享的会话预算对象（含所有子 Agent 消耗）。 */
+  const treeSessionQuotas = new Map();
   const reportedUnknownTools = new Set();
   let disposed = false;
   // restrict()/释放 restriction 会同步触发 tools/change；用深度计数抑制重入，
@@ -157,6 +217,62 @@ export function apply(ctx, rawConfig = {}) {
   function stateKey(agent) {
     return agent?.session?.id ?? agent?.id ?? 'unknown';
   }
+
+  function emptyTurnActual() {
+    return { totalTokens: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  }
+
+  // P2/P3：真实用量账本来自 provider 报告的 assistant/message.usage。
+  // agent/pre-step 会累计当前轮，turn/end 时落一条轮样本（同时更新 used_tokens_actual 与 p90 校准历史）。
+  ctx.on('session/event', (session, event) => {
+    const sessionId = session?.id ?? session?.sessionId;
+    const state = sessionId ? states.get(sessionId) : null;
+    if (!state || !event || typeof event !== 'object') return;
+    if (event.type === 'assistant/message') {
+      const usage = event.data?.usage;
+      if (!usage || typeof usage !== 'object') return;
+      const num = (value) => (Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : 0);
+      const input = num(usage.inputTokens ?? usage.input_tokens);
+      const output = num(usage.outputTokens ?? usage.output_tokens);
+      const cacheRead = num(usage.cacheReadTokens ?? usage.cache_read_tokens);
+      const cacheWrite = num(usage.cacheWriteTokens ?? usage.cache_write_tokens);
+      const totalRaw = num(usage.totalTokens ?? usage.total_tokens);
+      const total = totalRaw > 0 ? totalRaw : input + output + cacheRead + cacheWrite;
+      const acc = state.turnActual ?? (state.turnActual = emptyTurnActual());
+      acc.totalTokens += total;
+      acc.inputTokens += input;
+      acc.outputTokens += output;
+      acc.cacheReadTokens += cacheRead;
+      acc.cacheWriteTokens += cacheWrite;
+      return;
+    }
+    if (event.type === 'turn/end') {
+      const acc = state.turnActual;
+      if (acc && acc.totalTokens > 0 && ledger) {
+        try {
+          const route = routeParts(state.modelSelection);
+          ledger.recordTurnUsage({
+            sessionId: state.sessionId,
+            rootSessionId: state.rootSessionId,
+            turn: event.data?.turn ?? state.turn,
+            actualTokens: acc.totalTokens,
+            inputTokens: acc.inputTokens,
+            outputTokens: acc.outputTokens,
+            cacheReadTokens: acc.cacheReadTokens,
+            cacheWriteTokens: acc.cacheWriteTokens,
+            toolCalls: Number(state.quota?.usedCalls) || 0,
+            model: route.model,
+            effort: route.effort,
+            taskType: primaryTaskType(state.intentTags),
+          });
+        } catch (error) {
+          try { logger.warn?.('[tools-access] 真实用量入账失败：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
+        }
+      }
+      state.lastTurnActual = acc ? { ...acc } : null;
+      state.turnActual = emptyTurnActual();
+    }
+  });
 
   function makeNotice(text, summary = '工具访问策略通知') {
     return {
@@ -449,6 +565,175 @@ export function apply(ctx, rawConfig = {}) {
     });
   }
 
+  // ---- 轮预算续期（2026-12-24） ----
+  // 长任务一轮内工具调用经常超过初始 maxCalls/maxTokens。开启 budgetRenewal 后：
+  // 只要本轮额度已无可用空间（或下一次调用会超限），自动再增加一份“当前生效的一轮预算”，
+  // 每次续期写 budget_renewal 审计；次数受 maxRenewals 限制，session/daily/monthly 预算不受影响。
+
+  /** 当前允许工具里最便宜一次的估算 token（允许集为空时退回全工具目录）。 */
+  function cheapestVisibleCallCost(state) {
+    const names = state.allowedTools && state.allowedTools.size > 0
+      ? state.allowedTools
+      : (state.universe ?? []);
+    let cheapest = Infinity;
+    for (const name of names) {
+      const meta = registry.metadataFor(name);
+      const cost = Number(meta?.estimatedTokens);
+      if (Number.isFinite(cost) && cost >= 0 && cost < cheapest) cheapest = cost;
+    }
+    return Number.isFinite(cheapest) ? cheapest : 0;
+  }
+
+  function turnBudgetDepleted(state) {
+    const quota = state?.quota;
+    if (!quota) return false;
+    if (isHardExceeded(quota)) return true;
+    const left = remaining(quota);
+    if (left.calls <= 0) return true;
+    if (left.tokens <= 0) return true;
+    const cheapest = cheapestVisibleCallCost(state);
+    if (cheapest > 0 && Number(quota.maxTokens) >= cheapest && left.tokens < cheapest) return true;
+    return false;
+  }
+
+  /** 续期一次；成功返回续期详情，失败（未启用、次数用完、本轮预算为 0）返回 null。 */
+  function renewTurnBudget(state, detail = {}) {
+    const policy = config.budgetRenewal;
+    if (!policy?.enabled) return null;
+    const unlimited = policy.maxRenewals === null;
+    if (unlimited && policy.allowUnlimitedRenewals !== true) return null;
+    const limit = unlimited ? null : Math.max(0, Math.floor(Number(policy.maxRenewals) || 0));
+    if (!unlimited && limit <= 0) return null;
+    const usedRenewals = Math.max(0, Math.floor(Number(state.budgetRenewals) || 0));
+    if (!unlimited && usedRenewals >= limit) return null;
+    const budget = state.effectiveBudget ?? config.budget ?? {};
+    const addCalls = Math.max(0, Math.floor(Number(budget.maxCalls) || 0));
+    const addTokens = Math.max(0, Math.floor(Number(budget.maxTokens) || 0));
+    if (addCalls <= 0 && addTokens <= 0) return null;
+    // 续期也要受会话树预算与日/月全局硬限约束：硬限已无余量就不续，避免无意义延长租约。
+    if (state.sessionQuota) {
+      const left = remaining(state.sessionQuota);
+      if (isHardExceeded(state.sessionQuota) || left.calls <= 0 || left.tokens <= 0) return null;
+    }
+    if (periodBudgets && checkPeriodBudgets(periodBudgets, config, 1)) return null;
+    const quota = state.quota;
+    const before = { maxCalls: quota.maxCalls, maxTokens: quota.maxTokens };
+    quota.maxCalls += addCalls;
+    quota.maxTokens += addTokens;
+    // 新一轮额度按 80% 重新给一次预警；否则续期后用完都不会再提示。
+    quota.warned = false;
+    state.budgetRenewals = usedRenewals + 1;
+    extendLease(state);
+    const renewal = state.budgetRenewals;
+    auditEvent(state, 'budget_renewal', {
+      decision: 'renew',
+      reason: unlimited ? `本轮预算续期第 ${renewal} 次（次数不限，受全局硬限约束）` : `本轮预算耗尽，自动续期第 ${renewal}/${limit} 次`,
+      renewal,
+      max_renewals: limit,
+      added_calls: addCalls,
+      added_tokens: addTokens,
+      budget_before: before,
+      budget_after: { maxCalls: quota.maxCalls, maxTokens: quota.maxTokens },
+      lease_expires_at: state.leaseExpiresAt ?? null,
+      ...detail,
+    });
+    return { renewal, maxRenewals: limit, addCalls, addTokens };
+  }
+
+  function quotaUsedRatio(quota) {
+    if (!quota) return 0;
+    const callRatio = quota.maxCalls > 0 ? quota.usedCalls / quota.maxCalls : quota.usedCalls > 0 ? 1 : 0;
+    const tokenRatio = quota.maxTokens > 0 ? quota.usedTokens / quota.maxTokens : quota.usedTokens > 0 ? 1 : 0;
+    return Math.max(callRatio, tokenRatio);
+  }
+
+  function leaseTtlMs() {
+    const n = Number(config.taskLeaseTtlMs);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+
+  /** 新任务租约开始（新的一轮 / “继续”）；TTL 到期后需等下一轮重新获得租约。 */
+  function startLease(state, now = Date.now()) {
+    state.leaseStartedAt = now;
+    const ttl = leaseTtlMs();
+    state.leaseExpiresAt = ttl > 0 ? now + ttl : null;
+  }
+
+  /** 续期成功时延长 TTL（滚动窗口），次数仍只由 budgetRenewal.maxRenewals 控制。 */
+  function extendLease(state, now = Date.now()) {
+    if (!state.leaseExpiresAt) return;
+    const ttl = leaseTtlMs();
+    if (ttl > 0) state.leaseExpiresAt = now + ttl;
+  }
+
+  function leaseExpired(state, now = Date.now()) {
+    return Boolean(state?.leaseExpiresAt) && now >= Number(state.leaseExpiresAt);
+  }
+
+  function periodResetAt(name, now = Date.now()) {
+    const date = new Date(now);
+    const next = name === 'month'
+      ? new Date(date.getFullYear(), date.getMonth() + 1, 1, 0, 0, 0, 0)
+      : new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0, 0, 0, 0);
+    return next.toISOString();
+  }
+
+  function hardLimitFields(state, scope, quota, estimatedTokens, resetAt = null, extra = {}) {
+    const configKey = scope === 'daily' || scope === 'monthly'
+      ? (scope === 'daily' ? 'dailyBudget' : 'monthlyBudget')
+      : scope === 'session_tree'
+        ? 'sessionBudget（会话树）'
+        : scope === 'task_lease'
+          ? 'taskLeaseTtlMs 或发送“继续”开启新的任务租约（日/月硬限不会重置）'
+          : 'budget';
+    return {
+      scope,
+      limit: { calls: Number(quota?.maxCalls) || 0, tokens: Number(quota?.maxTokens) || 0 },
+      current: { calls: Number(quota?.usedCalls) || 0, tokens: Number(quota?.usedTokens) || 0 },
+      resetAt,
+      estimated: Number(estimatedTokens) || 0,
+      canRequestIncrease: true,
+      increaseHint: `提高 tools-access 配置中 ${configKey} 后重载；运行中可走审批/显式增额（见 docs/operations.md），不会由“继续”重置。`,
+      ...extra,
+    };
+  }
+
+  function hardLimitForDecision(state, budgetDecision, estimatedTokens) {
+    if (budgetDecision?.ledgerDenied) {
+      const denied = budgetDecision.ledgerDenied;
+      const scope = denied.scope === 'session_tree' ? 'session_tree' : denied.scope === 'monthly' ? 'monthly' : 'daily';
+      return {
+        scope,
+        limit: { calls: denied.limit?.calls ?? 0, tokens: denied.limit?.tokens ?? 0 },
+        current: { calls: denied.current?.calls ?? 0, tokens: denied.current?.tokens ?? 0 },
+        resetAt: scope === 'daily' ? periodResetAt('day') : scope === 'monthly' ? periodResetAt('month') : null,
+        estimated: Number(denied.estimated ?? estimatedTokens) || 0,
+        canRequestIncrease: true,
+        increaseHint: `持久化账本硬限（${scope}）：提高 tools-access 配置中 ${scope === 'daily' ? 'dailyBudget' : scope === 'monthly' ? 'monthlyBudget' : 'sessionBudget（会话树）'} 后重载；不会由“继续”重置。`,
+        source: 'ledger',
+      };
+    }
+    if (budgetDecision?.source === 'period') {
+      const name = budgetDecision.period === 'month' ? 'month' : 'day';
+      const quota = (name === 'month' ? periodBudgets?.month : periodBudgets?.day)?.quota ?? {};
+      return hardLimitFields(state, name === 'month' ? 'monthly' : 'daily', quota, estimatedTokens, periodResetAt(name));
+    }
+    if (budgetDecision?.source === 'session') {
+      return hardLimitFields(state, 'session_tree', state.sessionQuota ?? {}, estimatedTokens);
+    }
+    if (budgetDecision?.source === 'lease') {
+      const resetAt = state?.leaseExpiresAt ? new Date(Number(state.leaseExpiresAt)).toISOString() : null;
+      return hardLimitFields(state, 'task_lease', state?.quota ?? {}, estimatedTokens, resetAt);
+    }
+    if (budgetDecision?.source === 'turn') {
+      return hardLimitFields(state, 'task_lease', state?.quota ?? {}, estimatedTokens, null, {
+        reason: 'renewals_exhausted',
+        increaseHint: '提高 budget.maxCalls / maxTokens 或 budgetRenewal.maxRenewals 后重载，或发送“继续”开启新一轮任务租约；会话树与日/月硬限不会重置。',
+      });
+    }
+    return null;
+  }
+
   function ensureState(agent, options = {}) {
     if (!agent) return null;
     const key = stateKey(agent);
@@ -469,6 +754,19 @@ export function apply(ctx, rawConfig = {}) {
     const defaultCapabilities = initialCapabilitySet(initialEntry);
     const initialTags = saved && saved.intentTags.length > 0 ? normalizeTags(saved.intentTags) : defaultTags;
     const initialCapabilities = saved && saved.capabilitySet.length > 0 ? normalizeTags(saved.capabilitySet) : defaultCapabilities;
+    // 会话树：子 Agent 的 header.parentSession 指向父会话；sessionQuota 以树根共享，
+    // 子 Agent 自己的 turn 配额仍独立（子限额），但消耗同时计入父树与全局日/月账。
+    const header = agent?.session?.header ?? {};
+    const rawParent = typeof header.parentSession === 'string' ? header.parentSession : null;
+    const parentSessionId = rawParent && rawParent !== key ? rawParent : null;
+    const parentState = parentSessionId ? states.get(parentSessionId) ?? null : null;
+    const rootSessionId = parentState?.rootSessionId ?? (parentSessionId ?? key);
+    const inheritedSessionQuota = parentState?.sessionQuota ?? treeSessionQuotas.get(rootSessionId) ?? null;
+    const localSessionQuota = config.sessionBudget || saved?.sessionQuota
+      ? { ...createQuota(config.sessionBudget ?? saved.sessionQuota), ...(saved?.sessionQuota ?? {}) }
+      : null;
+    const sessionQuota = inheritedSessionQuota ?? localSessionQuota;
+    if (sessionQuota) treeSessionQuotas.set(rootSessionId, sessionQuota);
     const restoredEffective = saved ? effectiveForIntent(config, initialTags) : null;
     const initialContext = computeTurnContext({
       previousCapabilitySet: initialCapabilities,
@@ -485,6 +783,8 @@ export function apply(ctx, rawConfig = {}) {
     state = {
       agent,
       sessionId: key,
+      parentSessionId,
+      rootSessionId,
       turn: saved?.turn ?? null,
       step: saved?.step ?? null,
       intentTags: initialTags,
@@ -511,9 +811,14 @@ export function apply(ctx, rawConfig = {}) {
       offered: collected.offered,
       universe: collected.universe,
       quota: saved?.quota ? { ...createQuota(config.budget), ...saved.quota } : createQuota(config.budget),
-      sessionQuota: config.sessionBudget || saved?.sessionQuota
-        ? { ...createQuota(config.sessionBudget ?? saved.sessionQuota), ...(saved?.sessionQuota ?? {}) }
-        : null,
+      sessionQuota,
+      budgetRenewals: saved && Number.isFinite(Number(saved.budgetRenewals)) ? Math.max(0, Math.floor(Number(saved.budgetRenewals))) : 0,
+      leaseStartedAt: saved?.leaseStartedAt ?? null,
+      leaseExpiresAt: saved?.leaseExpiresAt ?? null,
+      modelSelection: saved?.modelSelection && typeof saved.modelSelection === 'object' ? { ...saved.modelSelection } : null,
+      calibration: null,
+      turnActual: saved?.turnActual ? { ...emptyTurnActual(), ...saved.turnActual } : emptyTurnActual(),
+      lastTurnActual: null,
       turnText: '',
       pendingTexts: [],
       lastText: '',
@@ -756,6 +1061,7 @@ export function apply(ctx, rawConfig = {}) {
     if (!agent) return next();
     const state = stateForAgent(agent);
     if (!state) return next();
+    if (modelSelection && typeof modelSelection === 'object') state.modelSelection = { ...modelSelection };
 
     const previousTurn = state.turn;
     const isNewTurn = previousTurn === null || turn !== previousTurn;
@@ -778,8 +1084,11 @@ export function apply(ctx, rawConfig = {}) {
       state.turn = turn;
       state.step = step;
       resetQuota(state.quota);
+      state.budgetRenewals = 0;
       state.consumedCallIds.clear();
       state.turnText = '';
+      startLease(state);
+      state.turnActual = emptyTurnActual();
     } else {
       state.step = step;
     }
@@ -919,6 +1228,7 @@ export function apply(ctx, rawConfig = {}) {
         const sessionDecision = state.sessionQuota
           ? recordUsage(state.sessionQuota, step, result.usageTokens)
           : null;
+        recordPeriodUsage(periodBudgets, config, result.usageTokens);
         const deniedDecision = turnDecision.kind === 'deny'
           ? turnDecision
           : sessionDecision?.kind === 'deny'
@@ -1005,14 +1315,48 @@ export function apply(ctx, rawConfig = {}) {
     state.approvalMode = effective.approvalMode;
     state.policyConfig = effective.policy;
     state.effectiveBudget = effective.budget;
+    state.calibration = null;
+    // P3：有足够历史实际用量时，按模型×思考强度×任务类型的 p90 放大本轮初始租约；
+    // 冷启动或样本不足沿用配置保守底档，校准永不缩小底档，也不越过会话/日/月硬限。
+    // 同轮后续 step 也要保留校准后的 effectiveBudget（续期金额取自它）；否则 step 2
+    // 会退回未校准底档，续期按底档而不是 p90 校准额度追加。
+    if (ledger && config.budgetCalibration?.enabled) {
+      try {
+        const samples = ledger.listUsageSamples(500);
+        const calibrated = calibrateTurnBudget(effective.budget, samples, {
+          modelSelection: state.modelSelection,
+          taskType: primaryTaskType(state.intentTags),
+          options: config.budgetCalibration,
+        });
+        state.calibration = calibrated.calibration ?? null;
+        if (state.calibration?.applied) {
+          state.effectiveBudget = calibrated;
+          if (isNewTurn) {
+            auditEvent(state, 'budget_calibration', {
+              decision: 'applied',
+              reason: `历史实际用量 p90 校准（${state.calibration.samples} 个样本，第 ${Math.min(100, Math.round((state.calibration.samples / state.calibration.minSamples) * 100))}% 门槛达标）`,
+              calibration: state.calibration,
+              budget: { maxCalls: calibrated.maxCalls, maxTokens: calibrated.maxTokens },
+            });
+          }
+        }
+      } catch (error) {
+        try { logger.warn?.('[tools-access] 预算校准失败，使用配置底档：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
+      }
+    }
     if (isNewTurn) {
-      setQuotaBudget(state.quota, effective.budget);
+      setQuotaBudget(state.quota, state.effectiveBudget);
       if (state.sessionQuota && effective.sessionBudget) setQuotaBudget(state.sessionQuota, effective.sessionBudget);
       recordRuleStats(state.ruleStats, {
         engine,
         matched: matchedTags,
         userOverride: escape.active,
       });
+    }
+    // 本轮还有后续步骤但额度已经用尽：先续期、恢复可见工具，再算工具面；
+    // 这样不会因剩余预算为 0 让 computeTurnContext 把工具全部隐藏，长任务被迫停下。
+    if (turnBudgetDepleted(state)) {
+      renewTurnBudget(state, { event_detail: 'pre_step_checkpoint' });
     }
     recomputeAllowedAndRestrict(state, 'pre-step');
 
@@ -1068,6 +1412,14 @@ export function apply(ctx, rawConfig = {}) {
         event_detail: 'llm_fallback_usage',
       });
     }
+    // 软限：达到 warnRatio（默认 80%）时先预警并自动续租，不等额度耗尽。
+    if (quotaUsedRatio(state.quota) >= state.quota.warnRatio) {
+      const softRenewal = renewTurnBudget(state, { event_detail: 'pre_step_soft_limit' });
+      if (softRenewal) {
+        warning = `[tools-access] 本轮预算已到告警线，自动续期第 ${softRenewal.renewal}${softRenewal.maxRenewals == null ? '' : '/' + softRenewal.maxRenewals} 次：当前上限 ${state.quota.maxCalls} 次 / ${state.quota.maxTokens} token。`;
+        recomputeAllowedAndRestrict(state, 'budget-renewal');
+      }
+    }
 
     const decision = await next();
     if (warning && decision && decision.kind === 'enter' && Array.isArray(decision.messages)) {
@@ -1105,17 +1457,33 @@ export function apply(ctx, rawConfig = {}) {
         const visibleReason = state.visibleReasons?.[toolName]?.reason;
         const reason = visibleReason
           ?? `工具 ${toolName} 未在本轮允许列表中（意图：${state.intentTags.join(', ')}）`;
-        setLastDeny(state, { tool: toolName, reason, code: 'TOOL_NOT_ALLOWED' });
+        const budgetBlocked = state.visibleReasons?.[toolName]?.rule === 'budget-not-allowed';
+        const scope = /会话预算/.test(visibleReason ?? '') ? 'session_tree' : 'task_lease';
+        const hardFields = budgetBlocked
+          ? hardLimitFields(state, scope, scope === 'session_tree' ? state.sessionQuota ?? {} : state.quota ?? {}, meta.estimatedTokens)
+          : null;
+        const denyCode = budgetBlocked ? 'BUDGET_HARD_LIMIT' : 'TOOL_NOT_ALLOWED';
+        setLastDeny(state, { tool: toolName, reason, code: denyCode });
+        if (hardFields) {
+          auditEvent(state, 'budget_hard_limit', {
+            decision: 'deny',
+            reason,
+            tool: toolName,
+            call_id: exec.callId,
+            ...hardFields,
+          });
+        }
         auditEvent(state, 'tool_call', {
           decision: 'deny',
           reason,
           deny_reason: reason,
           visible_reason: visibleReason,
+          deny_code: denyCode,
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
         });
-        return { kind: 'deny', reason, info: { name: 'ToolAccessError', code: 'TOOL_NOT_ALLOWED' } };
+        return { kind: 'deny', reason, info: { name: 'ToolAccessError', code: denyCode, ...(hardFields ?? {}) } };
     }
 
     // ⑧ 参数级校验（独立安全项）：危险参数在审批与预算之前默认拒绝，且不记录参数值原文。
@@ -1136,6 +1504,10 @@ export function apply(ctx, rawConfig = {}) {
       return { kind: 'deny', reason, info: { name: 'ToolAccessError', code: paramCheck.code } };
     }
 
+    // 审批型调用也要先完成预算/账本计量：DSH 管线在 pre-execute 返回 ask 后，
+    // 用户批准不会再进入 pre-execute，而是直接跑 guard + 工具。
+    // 若此处提前 return ask，批准后的调用就会完全绕过预算和 SQLite 账本。
+    let approvalAsk = null;
     if (meta.requiresApproval || (meta.risk === 'high' && !meta.proposalExempt)) {
       const approvalMode = state?.approvalMode ?? config.approvalMode;
       const proposal = createProposal({
@@ -1193,22 +1565,17 @@ export function apply(ctx, rawConfig = {}) {
       }
       if (evaluation.action === 'ask') {
         const reason = `工具 ${toolName} 属于高风险工具，需要用户批准后执行`;
-        auditEvent(state, 'tool_call', {
-          decision: 'ask',
+        approvalAsk = {
           reason,
-          tool: toolName,
-          call_id: exec.callId,
-          estimated_tokens: meta.estimatedTokens,
-          requires_approval: true,
+          displayReason: { en: `Tool ${toolName} requires approval.`, 'zh-CN': `工具 ${toolName} 属于高风险工具，需要用户批准。` },
           proposal,
-        });
-        return { kind: 'ask', reason, displayReason: { en: `Tool ${toolName} requires approval.`, 'zh-CN': `工具 ${toolName} 属于高风险工具，需要用户批准。` } };
+        };
       }
       // allow（低风险自动批）继续走增强后端/预算/guard 校验。
     }
 
     // Phase 11：可选增强后端只能在本地放行后进一步收紧（deny/ask），失败静默回退。
-    if (config.enhancedBackend?.enabled) {
+    if (!approvalAsk && config.enhancedBackend?.enabled) {
       try {
         const backendDecision = await consultEnhancedBackend(getService(config.enhancedBackend.service), {
           agent,
@@ -1247,15 +1614,11 @@ export function apply(ctx, rawConfig = {}) {
             });
             return { kind: 'deny', reason: denyReason, info: { name: 'ToolAccessError', code: 'APPROVAL_DISABLED' } };
           }
-          auditEvent(state, 'tool_call', {
-            decision: 'ask',
+          approvalAsk = {
             reason,
-            tool: toolName,
-            call_id: exec.callId,
-            requires_approval: true,
+            displayReason: { en: reason, 'zh-CN': reason },
             backend: config.enhancedBackend.service,
-          });
-          return { kind: 'ask', reason, displayReason: { en: reason, 'zh-CN': reason } };
+          };
         }
       } catch {
         /* 增强后端不可用时静默回退本地策略 */
@@ -1264,26 +1627,121 @@ export function apply(ctx, rawConfig = {}) {
 
     if (state) {
       const estimatedTokens = Math.max(0, Math.floor(Number(meta.estimatedTokens) || 0));
+      // 周期预算（日 / 月）：先只检查不扣减，等本轮/会话额度也通过后再一起扣减，
+      // 避免后续拒绝时把周期用量错误计入。
+      await ensurePeriodBudgetsReady();
       const sessionBefore = state.sessionQuota
         ? { usedCalls: state.sessionQuota.usedCalls, usedTokens: state.sessionQuota.usedTokens, warned: state.sessionQuota.warned }
         : null;
       let budgetDecision = null;
-      if (state.sessionQuota) {
+      let ledgerReserved = false;
+      let ledgerDenied = null;
+      if (leaseExpired(state)) {
+        budgetDecision = {
+          kind: 'deny',
+          source: 'lease',
+          reason: `[任务租约] 本轮任务租约已于 ${new Date(Number(state.leaseExpiresAt)).toLocaleString('zh-CN', { hour12: false })} 到期；发送“继续”开启新租约，日/月硬限不会重置。`,
+        };
+      }
+      if (!budgetDecision && ledger && typeof exec.callId === 'string' && exec.callId) {
+        try {
+          const ledgerResult = ledger.reserve({
+            callId: exec.callId,
+            sessionId: state.sessionId,
+            parentSessionId: state.parentSessionId ?? null,
+            rootSessionId: state.rootSessionId,
+            tool: toolName,
+            estimatedTokens,
+            limits: {
+              daily: config.dailyBudget,
+              monthly: config.monthlyBudget,
+              sessionTree: config.sessionBudget,
+            },
+          });
+          if (ledgerResult.ok) ledgerReserved = true;
+          else ledgerDenied = ledgerResult.denied ?? null;
+        } catch (error) {
+          try { logger.warn?.('[tools-access] 账本预约失败（本次不记账继续）：' + (error?.message ?? String(error))); } catch { /* 忽略日志异常 */ }
+        }
+      }
+      if (ledgerDenied) {
+        const label = ledgerDenied.scope === 'daily' ? '日预算' : ledgerDenied.scope === 'monthly' ? '月预算' : '会话树预算';
+        budgetDecision = {
+          kind: 'deny',
+          reason: `[账本 ${label}] 持久化用量已超硬限（${ledgerDenied.current.calls}/${ledgerDenied.limit.calls} 次，${ledgerDenied.current.tokens}/${ledgerDenied.limit.tokens} token）`,
+          ledgerDenied,
+        };
+      }
+      const periodDecision = budgetDecision ? null : checkPeriodBudgets(periodBudgets, config, estimatedTokens);
+      if (periodDecision) {
+        budgetDecision = { kind: 'deny', reason: periodDecision.reason, source: 'period', period: periodDecision.name };
+      }
+      if (!budgetDecision && state.sessionQuota) {
         const sessionDecision = consume(state.sessionQuota, exec, meta.estimatedTokens);
         if (sessionDecision.kind === 'deny') {
           budgetDecision = { ...sessionDecision, reason: `[会话预算] ${sessionDecision.reason}`, source: 'session' };
         }
       }
       if (!budgetDecision) {
+        // 同一步里模型可能一次发出多个工具调用，没有新的 pre-step 机会续期；
+        // 这里在真正扣减前检查，超出本轮额度就自动续期（只影响轮预算，不越过会话/周期预算）。
+        let renewed = null;
+        let renewGuard = 0;
+        while (
+          renewGuard < 64
+          && (state.quota.usedCalls + 1 > state.quota.maxCalls
+            || state.quota.usedTokens + estimatedTokens > state.quota.maxTokens)
+        ) {
+          const beforeCalls = state.quota.maxCalls;
+          const beforeTokens = state.quota.maxTokens;
+          const nextRenewal = renewTurnBudget(state, {
+            event_detail: 'pre_execute',
+            tool: toolName,
+            call_id: exec.callId,
+          });
+          if (!nextRenewal) break;
+          renewed = nextRenewal;
+          renewGuard += 1;
+          if (state.quota.maxCalls === beforeCalls && state.quota.maxTokens === beforeTokens) break;
+        }
+        if (renewed) {
+          // 续期后恢复可能被预算隐藏的可见工具集合。
+          recomputeAllowedAndRestrict(state, 'budget-renewal');
+        }
         const turnDecision = consume(state.quota, exec, meta.estimatedTokens);
         if (turnDecision.kind === 'deny' && sessionBefore && state.sessionQuota) {
           state.sessionQuota.usedCalls = sessionBefore.usedCalls;
           state.sessionQuota.usedTokens = sessionBefore.usedTokens;
           state.sessionQuota.warned = sessionBefore.warned;
         }
-        budgetDecision = turnDecision;
+        budgetDecision = turnDecision.kind === 'deny'
+          ? { ...turnDecision, source: 'turn' }
+          : turnDecision;
+      }
+      const hardBudgetDeny = budgetDecision.kind === 'deny' && (
+        budgetDecision.source === 'session'
+        || budgetDecision.source === 'period'
+        || budgetDecision.source === 'lease'
+        || Boolean(budgetDecision.ledgerDenied)
+      );
+      const turnBudgetDeny = budgetDecision.kind === 'deny' && budgetDecision.source === 'turn';
+      const structuredHardDeny = hardBudgetDeny || turnBudgetDeny;
+      const approvalMode = state?.approvalMode ?? config.approvalMode;
+      // onBudgetExceeded=ask 只允许对“轮预算不足”转审批；会话树/日/月/租约 TTL/账本硬限
+      // 是跨会话真刹车，不能被审批绕过。否则 ask 批准后也没有账本预留，会少记一次调用。
+      const budgetAskAllowed = budgetDecision.kind === 'deny'
+        && !hardBudgetDeny
+        && config.onBudgetExceeded === 'ask'
+        && approvalMode !== 'deny';
+      if (ledgerReserved && budgetDecision.kind === 'deny' && !budgetAskAllowed) {
+        // 内存里的轮/会话/周期检查硬拒绝时，把已经预约的账本预留释放掉。
+        try { ledger.rollback(exec.callId, { now: Date.now() }); } catch { /* 账本异常不阻断拒绝 */ }
+        ledgerReserved = false;
       }
       if (budgetDecision.kind === 'deny') {
+        const hardFields = structuredHardDeny
+          ? hardLimitForDecision(state, budgetDecision, estimatedTokens)
+          : null;
         const budgetProposal = createProposal({
           tool: toolName,
           reason: budgetDecision.reason,
@@ -1293,15 +1751,16 @@ export function apply(ctx, rawConfig = {}) {
           callId: exec.callId,
         });
         if (state) state.lastProposal = budgetProposal;
-        const approvalMode = state?.approvalMode ?? config.approvalMode;
-        if (config.onBudgetExceeded === 'ask' && approvalMode !== 'deny') {
-          // 预留一次调用并登记 callId：用户批准后 guard 放行并可正常完成调用。
+        if (budgetAskAllowed) {
+          // 轮预算不足转审批：预留一次调用并登记 callId。ledgerReserved 若已为 true，
+          // 保留账本预留不 rollback；批准后 tools/result 会 commit，拒绝则 rollback。
           state.quota.usedCalls += 1;
           state.quota.usedTokens += estimatedTokens;
           if (state.sessionQuota) {
             state.sessionQuota.usedCalls += 1;
             state.sessionQuota.usedTokens += estimatedTokens;
           }
+          consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
           if (typeof exec.callId === 'string' && exec.callId) state.consumedCallIds.add(exec.callId);
           const reservation = typeof exec.callId === 'string' && exec.callId
             ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota) }
@@ -1331,16 +1790,27 @@ export function apply(ctx, rawConfig = {}) {
             displayReason: { en: `Tool budget exceeded: ${budgetDecision.reason}`, 'zh-CN': `工具预算超限：${budgetDecision.reason}` },
           };
         }
-        setLastDeny(state, { tool: toolName, reason: budgetDecision.reason, code: 'BUDGET_EXCEEDED' });
+        const denyCode = hardFields ? 'BUDGET_HARD_LIMIT' : 'BUDGET_EXCEEDED';
+        setLastDeny(state, { tool: toolName, reason: budgetDecision.reason, code: denyCode });
+        if (hardFields) {
+          auditEvent(state, 'budget_hard_limit', {
+            decision: 'deny',
+            reason: budgetDecision.reason,
+            tool: toolName,
+            call_id: exec.callId,
+            ...hardFields,
+          });
+        }
         auditEvent(state, 'tool_call', {
           decision: 'deny',
           reason: budgetDecision.reason,
           deny_reason: budgetDecision.reason,
+          deny_code: denyCode,
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
         });
-        return { kind: 'deny', reason: budgetDecision.reason, info: { name: 'ToolAccessError', code: 'BUDGET_EXCEEDED' } };
+        return { kind: 'deny', reason: budgetDecision.reason, info: { name: 'ToolAccessError', code: denyCode, ...(hardFields ?? {}) } };
       }
       if (budgetDecision.kind === 'injectWarn') {
         const warning = `[tools-access] 本轮预算接近上限：剩余调用 ${budgetDecision.budget_remaining.calls} 次，剩余 token 估算 ${budgetDecision.budget_remaining.tokens}。`;
@@ -1349,12 +1819,32 @@ export function apply(ctx, rawConfig = {}) {
           try { agent.inject(makeNotice(warning, '预算警告')); } catch { /* 注入失败不影响执行 */ }
         }
       }
+      // 本轮 / 会话额度均已通过：同时计入周期预算。
+      consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
       // 记录已被 pre-execute 计入预算的调用；guard 在本次调用链路末尾执行同一 callId，需据此放行。
       if (typeof exec.callId === 'string' && exec.callId) {
         state.consumedCallIds.add(exec.callId);
         while (state.consumedCallIds.size > 256) {
           state.consumedCallIds.delete(state.consumedCallIds.values().next().value);
         }
+      }
+      if (approvalAsk) {
+        const askReservation = typeof exec.callId === 'string' && exec.callId
+          ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota) }
+          : null;
+        if (askReservation) state.reservations.set(exec.callId, askReservation);
+        auditEvent(state, 'tool_call', {
+          decision: 'ask',
+          reason: approvalAsk.reason,
+          tool: toolName,
+          call_id: exec.callId,
+          estimated_tokens: meta.estimatedTokens,
+          requires_approval: true,
+          ...(approvalAsk.proposal ? { proposal: approvalAsk.proposal } : {}),
+          ...(approvalAsk.backend ? { backend: approvalAsk.backend } : {}),
+          ...(askReservation ? { reservation: { callId: exec.callId, pending: true } } : {}),
+        });
+        return { kind: 'ask', reason: approvalAsk.reason, displayReason: approvalAsk.displayReason };
       }
       auditEvent(state, 'tool_call', {
         decision: 'allow',
@@ -1448,11 +1938,12 @@ export function apply(ctx, rawConfig = {}) {
   ctx.on('tools/result', (exec, result) => {
     const toolName = exec?.name;
     const state = exec?.agent ? states.get(stateKey(exec.agent)) : null;
+    let approvalDenied = false;
     if (state && typeof exec?.callId === 'string') {
       const reservation = state.reservations?.get(exec.callId);
       if (reservation) {
         const code = result?.error?.info?.code;
-        const approvalDenied = Boolean(result?.isError) && (
+        approvalDenied = Boolean(result?.isError) && (
           result?.error?.info?.name === 'ApprovalError'
           || ['APPROVAL_REJECTED', 'APPROVAL_CANCELLED', 'APPROVAL_UNAVAILABLE'].includes(code)
         );
@@ -1463,6 +1954,7 @@ export function apply(ctx, rawConfig = {}) {
             state.sessionQuota.usedCalls = Math.max(0, state.sessionQuota.usedCalls - reservation.calls);
             state.sessionQuota.usedTokens = Math.max(0, state.sessionQuota.usedTokens - reservation.tokens);
           }
+          rollbackPeriodBudgets(periodBudgets, reservation.calls, reservation.tokens);
         }
         state.reservations.delete(exec.callId);
         auditEvent(state, 'reservation', {
@@ -1479,6 +1971,16 @@ export function apply(ctx, rawConfig = {}) {
     try {
       if (result && Array.isArray(result.content)) outputChars = JSON.stringify(result.content).length;
     } catch { outputChars = 0; }
+    const outputTokensEstimated = outputChars > 0 ? Math.ceil(outputChars / 4) : 0;
+    if (ledger && typeof exec?.callId === 'string' && exec.callId) {
+      try {
+        if (approvalDenied) ledger.rollback(exec.callId, { now: Date.now() });
+        // used_tokens 记估算账；used_tokens_actual 只由 session/event 的 provider usage 写入。
+        else ledger.commit(exec.callId, { now: Date.now() });
+      } catch (error) {
+        try { logger.warn?.('[tools-access] 账本结算失败：' + (error?.message ?? String(error))); } catch { /* 忽略日志异常 */ }
+      }
+    }
     const meta = typeof toolName === 'string' ? registry.metadataFor(toolName) : null;
     auditEvent(state, 'tool_result', {
       decision: result?.isError ? 'error' : 'success',
@@ -1486,7 +1988,7 @@ export function apply(ctx, rawConfig = {}) {
       call_id: exec?.callId,
       is_error: Boolean(result?.isError),
       output_chars: outputChars,
-      output_tokens_estimated: Math.ceil(outputChars / 4),
+      output_tokens_estimated: outputTokensEstimated,
       estimated_tokens: meta?.estimatedTokens,
       nested: Boolean(exec?.parent),
     });
@@ -1576,6 +2078,7 @@ export function apply(ctx, rawConfig = {}) {
     states.clear();
     try { disposeGuard?.(); } catch { /* 已释放则忽略 */ }
     try { disposeCommand?.(); } catch { /* 已释放则忽略 */ }
+    try { ledger?.close(); } catch { /* 账本关闭失败忽略 */ }
     // Domain 由调用方拥有；不关闭会在插件重载后触发 already-open，导致审计降级为内存。
     void Promise.resolve(audit.close()).catch(() => {});
   }, 'tools-access: cleanup');
@@ -1603,6 +2106,7 @@ export function apply(ctx, rawConfig = {}) {
             exposedTools: [...state.offered].filter((name) => state.allowedTools.has(name)),
             quota: state.quota,
             sessionQuota: state.sessionQuota,
+            periodBudget: periodBudgetView(periodBudgets),
             lastDeny: state.lastDeny,
             lastProposal: state.lastProposal,
             reservations: state.reservations ? [...state.reservations.values()] : [],
@@ -1665,7 +2169,8 @@ export function apply(ctx, rawConfig = {}) {
           }
           return complete ? [...ids] : null;
         },
-        version: '0.1.3',
+        periodBudget: () => periodBudgetView(periodBudgets),
+        version: PACKAGE_VERSION,
         logger,
       });
       webCtx.effect(() => webServer.register({

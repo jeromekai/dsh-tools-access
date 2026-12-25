@@ -102,6 +102,9 @@ pnpm add @kaijerome/dsh-tools-access
           maxCalls: 60
           maxTokens: 60000
           warnRatio: 0.8
+        budgetRenewal:             # 长任务防断档：本轮额度耗尽时自动再续一份同样的额度
+          enabled: true
+          maxRenewals: 5           # 每轮最多续 5 次（默认配置下合计约 360 次 / 360k token）
 ```
 
 运行 `/tools-access status` 查看当前会话的意图、能力集、预算余量与最近拒绝原因。
@@ -116,8 +119,14 @@ pnpm add @kaijerome/dsh-tools-access
 | `upgradeSignals` | 高风险能力需连续 N 轮信号才升级（默认 2），显式请求可绕过 |
 | `parameterGuard` | 参数级校验开关：`pathTraversal`/`dangerousCommands` |
 | `registryOverrides` | 覆盖单个工具的成本/风险/意图要求 |
+| `dailyBudget` / `monthlyBudget` | 按本地自然日 / 自然月累计的周期预算（`maxCalls` / `maxTokens` / `warnRatio`）；不配置时不生效，重启后从审计用量重建 |
+| `budgetRenewal` | 轮预算续期：`{ enabled, maxRenewals, allowUnlimitedRenewals }`。开启后本轮 `maxCalls` / `maxTokens` 耗尽时自动再增加一份当前场景生效的轮预算，每次写 `budget_renewal` 审计；默认关闭，`cordis.patch.yml` 默认开启 `maxRenewals: 5`。`sessionBudget` / `dailyBudget` / `monthlyBudget` 仍是硬上限，不会被续期突破 |
 
 完整说明见 [docs/DETAIL.md](docs/DETAIL.md)。
+
+### 长任务预算续期
+
+默认每轮 60 次 / 60000 token 会让长任务(如多文件重构、跨模块调研)在单轮内被门禁截断。开启 `budgetRenewal` 后，本轮额度耗尽时插件自动按“当前生效预算”续一份，最多 `maxRenewals` 次；续期只在 pre-step / pre-execute 真正需要下一次调用时发生，并写入 `budget_renewal` 审计。续期只扩“轮预算”，不会突破显式配置的 `sessionBudget` / `dailyBudget` / `monthlyBudget`，也不会突破审批与能力校验。不想要自动续期就设 `budgetRenewal.enabled: false`，退回旧的到额即停行为。
 
 ## 设计原则
 
@@ -130,7 +139,7 @@ pnpm add @kaijerome/dsh-tools-access
 ## 测试
 
 ```powershell
-npm test          # 单测/集成：37 文件 / 302 项
+npm test          # 单测/集成：38 文件 / 306 项
 npm run test:e2e  # E2E 矩阵：213 项断言
 npm run test:mutate  # 变异测试：41 个变异体，验证断言非恒真
 ```
@@ -169,3 +178,10 @@ npm run live:verify      # 自动判定 3 条：restrict / intent-route / tool_c
 ## License
 
 MIT
+## 成本治理、纠偏建议与审计检索
+
+- **周期预算**：`dailyBudget` / `monthlyBudget` 按本地自然日 / 自然月累计调用次数与估算 token；未配置时不生效，插件重启后从审计里已放行的 `tool_call` 重建当前周期用量（审计不可用时降级为内存计数）。
+- **看板**：总览新增「用量与周期预算」卡片；调用记录详情对拒绝调用显示「误拒纠偏建议」（由 `lib/remediation.js` 生成，并用 `dryRun` 验证修改前后的决策）；调用记录右上角「导出 JSONL」可下载全部审计。
+- **全量审计接口**（只读、需已认证）：
+  - `GET /api/tools-access/audit?page=1&pageSize=50&event=&decision=&tool=&sessionId=&q=&order=desc` —— 分页检索，`pageSize` 最大 200；返回 `total / page / pageSize / pageCount / order / entries / remediation`。
+  - `GET /api/tools-access/audit/export?…` —— 按同一组筛选条件导出 `application/x-ndjson` 附件，不分页。

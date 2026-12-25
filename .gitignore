@@ -11,6 +11,9 @@ tmp-*.mjs
 *.bak
 *.bak-*
 
+# 本地账号恢复码/密钥，禁止提交
+npm_recovery_codes.txt
+
 # 编辑器/系统
 .vscode/
 .idea/

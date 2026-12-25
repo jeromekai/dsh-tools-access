@@ -301,7 +301,7 @@ test('预算闸：sessionBudget 跨轮生效，onBudgetExceeded=ask 转审批', 
     } else {
       const denied = await waterfall('tools/pre-execute', { name: 'read', agent, callId: 'r3' }, nextAllow);
       assert.equal(denied.kind, 'deny');
-      assert.equal(denied.info.code, 'TOOL_NOT_ALLOWED', '会话预算耗尽后工具已从可见集隐藏');
+      assert.equal(denied.info.code, 'BUDGET_HARD_LIMIT', '会话预算耗尽后返回结构化硬限错误');
       assert.ok(agent.filters.at(-1).deny.includes('read'));
     }
   }
@@ -645,7 +645,7 @@ test('批2：LLM 兜底 token 计入 sessionBudget', async () => {
   }, ENTER);
   const read = await waterfall('tools/pre-execute', { name: 'read', agent, callId: 'llm-s1' }, () => ({ kind: 'allow' }));
   assert.equal(read.kind, 'deny');
-  assert.equal(read.info.code, 'TOOL_NOT_ALLOWED', '会话预算已耗尽，LLM 消耗必须先计入并隐藏工具');
+  assert.equal(read.info.code, 'BUDGET_HARD_LIMIT', '会话预算已耗尽，LLM 消耗必须先计入并返回硬限错误');
 });
 
 test('批2：预算 ask 被审批拒绝后回滚预留配额', async () => {

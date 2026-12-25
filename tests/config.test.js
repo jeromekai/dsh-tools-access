@@ -88,3 +88,26 @@ test('setQuotaBudget 更新限额并保留已用用量', () => {
   assert.equal(quota.usedCalls, 2);
   assert.equal(quota.usedTokens, 1200);
 });
+
+test('budgetRenewal 配置：默认关闭，可开启并校验续期次数', () => {
+  assert.deepEqual(normalizeConfig({}).budgetRenewal, { enabled: false, maxRenewals: 3, allowUnlimitedRenewals: false });
+  assert.deepEqual(normalizeConfig({ budgetRenewal: { enabled: true, maxRenewals: 5 } }).budgetRenewal, { enabled: true, maxRenewals: 5, allowUnlimitedRenewals: false });
+  assert.equal(validateConfig({ budgetRenewal: { enabled: true, maxRenewals: 5 } }).ok, true);
+  assert.equal(validateConfig({ budgetRenewal: { enabled: 'yes' } }).ok, false);
+  assert.equal(validateConfig({ budgetRenewal: { enabled: true, maxRenewals: -1 } }).ok, false);
+  assert.equal(validateConfig({ budgetRenewal: 'x' }).ok, false);
+});
+
+test('budgetRenewal 无限续期：必须显式 allowUnlimitedRenewals 且有全局硬预算', () => {
+  assert.equal(validateConfig({ budgetRenewal: { enabled: true, maxRenewals: null } }).ok, false);
+  assert.equal(validateConfig({ budgetRenewal: { enabled: true, maxRenewals: null, allowUnlimitedRenewals: true } }).ok, false, '没有全局硬预算时不能无限续期');
+  const ok = validateConfig({ budgetRenewal: { enabled: true, maxRenewals: null, allowUnlimitedRenewals: true }, dailyBudget: { maxCalls: 1000, maxTokens: 1000000, warnRatio: 0.8 } });
+  assert.equal(ok.ok, true);
+  assert.equal(normalizeConfig({ budgetRenewal: { enabled: true, maxRenewals: null, allowUnlimitedRenewals: true } }).budgetRenewal.maxRenewals, null);
+});
+
+test('taskLeaseTtlMs 字符串 0 也按关闭处理，不会回退到默认 30 分钟', () => {
+  assert.equal(normalizeConfig({ taskLeaseTtlMs: '0' }).taskLeaseTtlMs, 0);
+  assert.equal(normalizeConfig({ taskLeaseTtlMs: 0 }).taskLeaseTtlMs, 0);
+  assert.equal(normalizeConfig({}).taskLeaseTtlMs, 30 * 60 * 1000);
+});

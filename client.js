@@ -1137,8 +1137,10 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function SidebarIcon({ size = 20 }) {
-      return h('svg', { className: 'ta-sidebar-icon', width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false' },
+    function SidebarIcon({ size = 18 }) {
+      // 护盾代表工具访问门禁；在宿主传入的 16/18px 基础上放大到 20/22px，仍留在 32/36px 的行高内。
+      const edge = Math.round(size * 1.22);
+      return h('svg', { className: 'ta-sidebar-icon', width: edge, height: edge, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: 'false' },
         h('path', { d: 'M12 3 4.5 6v5.2c0 4.4 3 7.5 7.5 9.3 4.5-1.8 7.5-4.9 7.5-9.3V6L12 3Z' }),
         h('path', { d: 'M9 12h6M12 9v6' })
       );
@@ -1434,6 +1436,61 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** 成本治理：用量聚合 + 周期预算（数据来自 /overview 的 usage / periodBudget）。 */
+    function UsageBudgetCard({ usage, periodBudget }) {
+      const u = usage && typeof usage === 'object' ? usage : null;
+      const hasPeriod = Boolean(periodBudget && (periodBudget.day || periodBudget.month));
+      if (!u && !hasPeriod) return null;
+      const total = (u && u.total) || { calls: 0, estimatedTokens: 0, allow: 0, deny: 0 };
+      const tools = u && Array.isArray(u.byTool) ? u.byTool.slice(0, 5) : [];
+      const periodBlock = (name, label) => {
+        const p = periodBudget && periodBudget[name];
+        if (!p) return null;
+        const callRatio = p.maxCalls > 0 ? Math.min(1, (Number(p.usedCalls) || 0) / p.maxCalls) : 0;
+        return h('div', { key: name, style: { marginTop: '8px' } },
+          h('div', { className: 'ta-quota-foot' },
+            h('span', null, label + '预算 · ' + (p.key || '')),
+            h('span', { style: { color: callRatio >= 1 ? 'var(--ta-red)' : callRatio >= 0.8 ? 'var(--ta-amber)' : 'var(--ta-muted)' } },
+              (p.usedCalls || 0) + ' / ' + (p.maxCalls || 0) + ' 次')
+          ),
+          h('div', { className: 'ta-recent-bar', role: 'img', 'aria-label': label + '预算已用 ' + (p.usedCalls || 0) + ' 次，上限 ' + (p.maxCalls || 0) },
+            h('span', { style: { width: (callRatio * 100) + '%', background: callRatio >= 1 ? 'var(--ta-red)' : callRatio >= 0.8 ? 'var(--ta-amber)' : 'var(--ta-accent)' } })
+          ),
+          h('div', { className: 'ta-quota-foot' },
+            h('span', null, '剩余 ' + (p.remainingCalls ?? 0) + ' 次'),
+            h('span', null, 'token ' + formatCount(p.usedTokens || 0) + ' / ' + formatCount(p.maxTokens || 0))
+          )
+        );
+      };
+      return h('section', { className: 'ta-card' },
+        h('div', { className: 'ta-card-head' },
+          h('div', null,
+            h('p', { className: 'ta-overline' }, 'Usage & budgets'),
+            h('h2', { className: 'ta-card-title' }, '用量与周期预算')
+          ),
+          h('span', { className: 'ta-count', title: '全部已记录的 tool_call 次数' }, formatCount(total.calls))
+        ),
+        h('p', { className: 'ta-card-desc', style: { marginBottom: '10px' } },
+          '按全部调用记录汇总：已放行 ' + formatCount(total.allow) + ' 次，被拦截 ' + formatCount(total.deny) + ' 次，估算 token ' + formatCount(total.estimatedTokens) + '。'
+        ),
+        tools.length
+          ? h('div', null,
+              ...tools.map((item) => h('div', { key: item.tool, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '4px 0' } },
+                h('code', { title: item.tool, style: { fontSize: '11px' } }, item.tool),
+                h('span', { style: { color: 'var(--ta-muted)', fontSize: '11px', fontVariantNumeric: 'tabular-nums' } },
+                  formatCount(item.calls) + ' 次 · ' + formatCount(item.estimatedTokens) + ' token')
+              ))
+            )
+          : null,
+        hasPeriod
+          ? h('div', { style: { marginTop: tools.length ? '10px' : '0' } },
+              periodBlock('day', '今日'),
+              periodBlock('month', '本月')
+            )
+          : h('p', { className: 'ta-card-desc', style: { marginTop: '8px' } }, '未配置日 / 月周期预算；可在配置里设置 dailyBudget / monthlyBudget。')
+      );
+    }
+
     function RuleBanner() {
       const steps = [
         { num: '01', tone: 'teal', title: '本轮可见清单', text: '先看工具是否在本轮可见清单内。常用工具只跳过任务意图判断，仍受会话可见范围与来源约束。' },
@@ -1609,7 +1666,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ta-column' },
             h(FocusCard, { session, sessions, onExplore: onOpenExplore, onSimulate: onOpenSimulate, now, sessionTitles }),
             h(PolicyCard, { config: snapshot.config }),
-            h(SourceCard, { distribution: snapshot.stats.sourceDistribution, total: snapshot.stats.tools })
+            h(SourceCard, { distribution: snapshot.stats.sourceDistribution, total: snapshot.stats.tools }),
+            h(UsageBudgetCard, { usage: snapshot.usage, periodBudget: snapshot.periodBudget })
           )
         )
       );
@@ -2473,8 +2531,9 @@ window.__ModuleLoader__.load({
       return String(value);
     }
 
-    function AuditView({ audit, loading, onRefresh, focusAuditKey, onFocusHandled, now, sessionTitles }) {
+    function AuditView({ audit, remediation, loading, onRefresh, focusAuditKey, onFocusHandled, now, sessionTitles }) {
       const entries = Array.isArray(audit) ? audit : [];
+      const fixes = Array.isArray(remediation) ? remediation : [];
       const [query, setQuery] = useState('');
       const [group, setGroup] = useState('all');
       const [selectedKey, setSelectedKey] = useState(focusAuditKey || '');
@@ -2539,6 +2598,9 @@ window.__ModuleLoader__.load({
       const selectedDecision = selectedEntry ? decisionMeta(selectedEntry.decision) : null;
       const selectedOwner = selectedEntry ? ownerOf(selectedEntry) : null;
       const selectedSourceMeta = selectedOwner ? SOURCE_META[selectedOwner.source] : null;
+      const selectedFix = selectedEntry
+        ? fixes.find((item) => item && item.tool === selectedEntry.tool && item.seq === selectedEntry.seq) || null
+        : null;
 
       const metaEntries = selectedEntry
         ? Object.entries(selectedEntry).filter(([key, value]) => {
@@ -2594,15 +2656,24 @@ window.__ModuleLoader__.load({
               h('h2', { className: 'ta-card-title' }, '调用记录'),
               h('p', { className: 'ta-card-desc' }, 'AI 每次尝试使用工具时，都能在这里查到：调用了哪个插件的哪个工具、结果如何，以及为什么。')
             ),
-            h('button', {
-              type: 'button',
-              className: 'ta-btn ta-btn-quiet',
-              onClick: onRefresh,
-              disabled: loading,
-              title: '重新获取最新快照'
-            },
-              h(Icon, { name: 'refresh', size: 14, className: loading ? 'ta-spin' : '' }),
-              loading ? '同步中' : '同步'
+            h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+              h('a', {
+                className: 'ta-btn ta-btn-quiet',
+                href: API_BASE + '/audit/export',
+                download: 'tools-access-audit.jsonl',
+                title: '导出全部审计记录为 JSONL（可用 /audit 接口按条件筛选）',
+                style: { textDecoration: 'none' }
+              }, '导出 JSONL'),
+              h('button', {
+                type: 'button',
+                className: 'ta-btn ta-btn-quiet',
+                onClick: onRefresh,
+                disabled: loading,
+                title: '重新获取最新快照'
+              },
+                h(Icon, { name: 'refresh', size: 14, className: loading ? 'ta-spin' : '' }),
+                loading ? '同步中' : '同步'
+              )
             )
           ),
           h('div', { className: 'ta-toolbar' },
@@ -2700,6 +2771,18 @@ window.__ModuleLoader__.load({
                   )
                 ) : null,
                 ...reasonBlocks,
+                selectedFix
+                  ? h('div', { className: 'ta-detail-block' },
+                      h('small', null, '误拒纠偏建议 · 仅建议，不会自动改配置'),
+                      h('p', { className: 'ta-detail-text' }, selectedFix.title || '可尝试的修复'),
+                      selectedFix.explanation ? h('p', { className: 'ta-detail-text' }, selectedFix.explanation) : null,
+                      selectedFix.patchYaml ? h('pre', { className: 'ta-codebox' }, selectedFix.patchYaml) : null,
+                      selectedFix.verification && selectedFix.verification.summary
+                        ? h('p', { className: 'ta-detail-text' }, selectedFix.verification.summary)
+                        : null,
+                      h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '请确认用途后自行把片段合并到插件配置；本看板不会修改任何策略。')
+                    )
+                  : null,
                 metaEntries.length
                   ? h('div', { className: 'ta-detail-block' },
                       h('small', null, '更多技术信息'),
@@ -3039,6 +3122,7 @@ window.__ModuleLoader__.load({
                   : h(AuditView, {
                       key: 'audit',
                       audit,
+                      remediation: snapshot.remediation,
                       loading: refreshing,
                       onRefresh: handleRefresh,
                       focusAuditKey,

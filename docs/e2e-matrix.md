@@ -330,3 +330,12 @@ npm run live:verify     # 自动判定，退出码 0/1/3
 ### 6.3 Phase 9 的额外前提
 
 Phase 9 `compat` 不得仅凭"没有告警/没有 `compat` 事件"判定通过——`detectConflictingPlugins` 在 `config` 服务缺失时静默返回 `[]`，与"无误报"不可区分。执行时**必须先证明检测实际执行过**（例如确认 `config.resolveConfigByPackage` 可调用，或注入同类门禁包验证能检出），再看告警行为。
+
+
+---
+
+## 2026-12-24 基线更新
+
+- 常用内置工具改为 `baseline` 默认放行后，15 格实际 allowed/allow/ask/deny/visible 数量已变化；`scripts/probes/e2e-auto.mjs` 的 `EXPECTED` 已按 `--verbose` 实测同步，并移除 `PTC×简单问答 run_code 必须 deny` 的旧断言（run_code 现为 baseline allow）。
+- 结果：`e2e-auto.mjs` **221/221 通过**；`mutate-e2e.mjs` **40 KILLED / 0 SURVIVED / 4 EQUIVALENT**。`src-restrict-denies-run-code` 因 run_code 现为 baseline 放行，标为预期等价变异。
+- 探针强制 `DSH_TOOLS_ACCESS_LEDGER=':memory:'`，避免把仿真用量写进真实的 SQLite 账本。

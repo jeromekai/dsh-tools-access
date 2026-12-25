@@ -11,3 +11,17 @@
           maxCalls: 60
           maxTokens: 60000
           warnRatio: 0.8
+        # 长任务防中途断档：本轮额度耗尽时自动再续一份同样的额度，最多 5 次（约 360 次 / 360k token）。
+        # 只续“本轮预算”；sessionBudget / dailyBudget / monthlyBudget 若配置了仍然是硬上限。
+        budgetRenewal:
+          enabled: true
+          maxRenewals: 5
+        # 全局硬预算：跨会话、跨子 Agent 的真刹车；命中后返回 BUDGET_HARD_LIMIT（按本地自然日/月重置）
+        dailyBudget:
+          maxCalls: 2000
+          maxTokens: 2000000
+          warnRatio: 0.8
+        monthlyBudget:
+          maxCalls: 20000
+          maxTokens: 20000000
+          warnRatio: 0.8

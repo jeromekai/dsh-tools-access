@@ -12,6 +12,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createAudit } from '../lib/audit.js';
 
 /** 构造一个带既有历史记录的 storageDomain；open() 可延迟以制造竞态窗口。 */
@@ -89,6 +92,22 @@ test('R1：并发 record() 不重号、不乱序', async () => {
   const persisted = rows();
   assert.deepEqual(persisted.map((r) => r.seq), seqs);
   assert.deepEqual(persisted.map((r) => r.i), Array.from({ length: 20 }, (_, i) => i));
+});
+
+test('审计热重载：table.keys 落后于磁盘目录时以目录最大序号为准，不回退覆盖', async () => {
+  const { storageDomain, store } = makeStorage(2, 0);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ta-audit-dir-'));
+  try {
+    fs.writeFileSync(path.join(dir, '000000000009.json'), JSON.stringify({ seq: 9, event: 'history-on-disk' }));
+    const audit = createAudit({ storageDomain, logger: { warn() {} }, auditDirectory: dir });
+    await audit.open();
+    await audit.record({ event: 'after_reload' });
+    assert.equal(audit.recent[0].seq, 10, '应接在磁盘历史最大序号之后，而不是 table.keys 里的 3');
+    assert.equal(JSON.parse(store.get('000000000010')).event, 'after_reload');
+    assert.equal(JSON.parse(store.get('000000000001')).event, 'history', '旧条目不得被覆盖');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('R1：模拟重启后 seq 在既有最大之上单调续写', async () => {

@@ -265,7 +265,7 @@
 
 ## 测试与验证
 
-- 单元与集成断言：`npm test`（Node 内置测试运行器）共 302 项通过。相关覆盖：
+- 单元与集成断言：`npm test`（Node 内置测试运行器）共 306 项通过。相关覆盖：
   - `tests/registry.test.js`：来源推断、内置工具白名单、常用工具标记、上下文工具清单，以及伪造 `dsh-tool-*` 前缀不得获得默认放行。
   - `tests/policy.test.js`：常用工具在低意图场景放行；显式拒绝优先；预算、参数守卫、审批、会话可见范围与高风险工具仍生效；预算拒绝的原因（`budget-not-allowed`）与意图拒绝（`intent`）可区分，不混淆；执行路径与提案路径的能力校验一致性。
   - `tests/ops.test.js`：`dryRun` 与执行路径的默认放行、能力校验与只读语义一致。
@@ -280,3 +280,11 @@
 - “插件归属”由登记表与静态映射提供，不是运行时动态 owner；未知扩展会诚实显示为尚未登记或第三方扩展。
 - `stats.baselineTools` 是目录层面的常用工具数量，不等同于某个会话实际放行数；实际可用数量以当前会话的 `allowedTools` / 推演结果为准。
 - 某些高风险工具即使属于“常用工具”，也会显示“需批准”，这是有意的安全行为，不应把这类状态解读为配置错误。
+## 新增：用量预算、纠偏建议与全量审计（2026-12-24）
+
+- **总览「用量与周期预算」卡片**：展示全量 `tool_call` 的调用次数 / 放行数 / 拦截数 / 估算 token，按工具前 5 名，以及日 / 月周期预算的已用量和剩余量。未配置周期预算时仅提示未配置，不显示伪造数据。
+- **调用记录「误拒纠偏建议」**：对 `tool_call` 且 `decision=deny` 的事件，详情里展示 `remediation`（标题、解释、可复制的 YAML 补丁、`dryRun` 验证结论）；纯建议，不会自动改配置。
+- **导出**：调用记录右上角「导出 JSONL」链接下载 `GET /api/tools-access/audit/export` 的附件。
+- **`GET /api/tools-access/audit`**：只读分页检索，参数 `page`（默认 1）、`pageSize`（默认 50，最大 200）、`event`、`decision`、`tool`、`sessionId`、`q`（工具 / 插件 / 会话 / 原因子串）、`order`（默认 `desc` 最新在前，`asc` 反之）。返回 `{ ok: true, data: { total, page, pageSize, pageCount, order, entries, remediation } }`。
+- **`GET /api/tools-access/audit/export`**：同一组筛选条件（不分页），返回 `application/x-ndjson` 附件（`Content-Disposition: attachment`）；`HEAD` 只返回头。
+- **`/overview` 新字段**：`usage`、`periodBudget`、`remediation`（见上文接口约束；归档/已删除会话的用量同样被排除）。

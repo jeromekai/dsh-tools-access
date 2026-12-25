@@ -10,7 +10,7 @@
   - 通过 `tools/pre-execute` 拦截未放行的工具调用，并为需要审批的工具返回 `ask` 或 `deny`。
   - 通过 `tools.guard` 对实际执行的顶层调用做同步兜底；code mode 下 `run_code` 入口由 pre-execute 把关。实机（2026-12-15）验证：PTC 程序内 `tools` 仅绑定策略放行的工具，未放行工具不可见；已绑定但需审批的工具在程序内调用仍被审批门禁拒绝，不会绕过。
 - 逃生口：用户消息中显式写“强制启用 read”“force allow bash”“全部工具”等，可覆盖自动路由并记录审计。
-- 预算：每轮默认最多 60 次工具调用、60000 token 估算；超过 80% 时一次性提示，超硬限拒绝执行。
+- 预算：每轮默认最多 60 次工具调用、60000 token 估算；超过 80% 时一次性提示，超硬限拒绝执行。开启 `budgetRenewal: { enabled: true, maxRenewals: N }` 后，本轮额度耗尽时自动再续一份“当前场景生效的轮预算”（每次续期写 `budget_renewal` 审计），避免长任务中途停下；`sessionBudget` / `dailyBudget` / `monthlyBudget` 仍是硬上限。默认关闭，仓库 `cordis.patch.yml` 默认开启 `maxRenewals: 5`。
 - 配置校验与运维（Phase 10）：启动时校验配置，非法字段抛出可操作错误；支持 `scenarios` 按意图标签覆盖预算/审批模式/策略；`lib/ops.js` 提供只读 `dryRun`（策略干跑）与 `statusSnapshot`（状态快照），运行时不增加 UI。详见 `docs/operations.md`。
 - 动态工具发现与增强后端（Phase 11，部分完成）：`lib/discovery.js` 按名称前缀生成 `registryOverrides` 建议与登记指引；未登记工具保持保守拒绝，失败原因包含具体工具名与 `registryOverrides`/`policy.allowTools` 路径；启动/工具变化时对未登记工具去重告警并写 `discovery` 审计事件。`lib/backends.js` 提供默认关闭的可选增强后端接口：`evaluate` 只能在本地放行后进一步 `deny`/`ask`，缺失或异常时回退本地策略。元工具网关暂缓（单一来源见「已知限制」）。
 - 审计：通过 `storageDomain` 持久化事件（意图、解析、放行/拒绝、逃生口、预算与错误），内存中保留最近记录并支持导出 JSONL。审计不记录工具参数原文。
@@ -54,6 +54,9 @@ const pred = predictLlmFallback(config, text);
           maxCalls: 60
           maxTokens: 60000
           warnRatio: 0.8
+        budgetRenewal:
+          enabled: true
+          maxRenewals: 5
         # 按意图标签覆盖预算/审批/策略（可选）：
         # scenarios:
         #   coding:

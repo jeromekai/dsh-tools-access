@@ -30,6 +30,9 @@ import { createRegistry } from '../../lib/registry.js';
 import { dryRun } from '../../lib/ops.js';
 import { sanitizeAuditEntry } from '../../lib/audit.js';
 
+// 探针只做内存仿真：不要往真实 profile 的 SQLite 账本里写测试用量。
+process.env.DSH_TOOLS_ACCESS_LEDGER = ':memory:';
+
 const REGISTRY = createRegistry();
 const REGISTRY_NAMES = REGISTRY.names().slice();
 
@@ -66,26 +69,23 @@ const SCENES = [
  * allowed 是"审计 allowed_tools 的数量"，allow/ask/deny 是"窗口内逐工具决策数量"。
  */
 const EXPECTED = {
-  // 场景 1：简单问答
-  '1-standard': { tags: ['simple_qa'], allowed: 4, allow: 4, ask: 0, deny: 74, visible: 4, restrict: 1 },
-  '1-ptc': { tags: ['simple_qa'], allowed: 4, allow: 0, ask: 0, deny: 1, visible: 0, restrict: 1 },
-  '1-minimal': { tags: ['simple_qa'], allowed: 4, allow: 0, ask: 0, deny: 8, visible: 0, restrict: 1 },
-  // 场景 2：编码
-  '2-standard': { tags: ['coding'], allowed: 33, allow: 33, ask: 0, deny: 45, visible: 33, restrict: 2 },
-  '2-ptc': { tags: ['coding'], allowed: 33, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2 },
-  '2-minimal': { tags: ['coding'], allowed: 33, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 2 },
-  // 场景 3：自动化（触发消息含「创建」→ 额外命中 file_ops，allowed 为 36 而非 27）
-  '3-standard': { tags: ['automation', 'file_ops'], allowed: 36, allow: 33, ask: 3, deny: 42, visible: 36, restrict: 2 },
-  '3-ptc': { tags: ['automation', 'file_ops'], allowed: 36, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2 },
-  '3-minimal': { tags: ['automation', 'file_ops'], allowed: 36, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 2 },
-  // 场景 4：多 Agent
-  '4-standard': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 30, ask: 4, deny: 44, visible: 34, restrict: 2 },
-  '4-ptc': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2 },
-  '4-minimal': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 0, ask: 0, deny: 8, visible: 0, restrict: 2 },
-  // 场景 5：跟进（能力集保持场景 4 的结果，本轮不再新增 restrict）
-  '5-standard': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 30, ask: 4, deny: 44, visible: 34, restrict: 2, newRestrict: 0 },
-  '5-ptc': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2, newRestrict: 0 },
-  '5-minimal': { tags: ['multi_agent', 'parallel'], allowed: 34, allow: 0, ask: 0, deny: 8, visible: 0, restrict: 2, newRestrict: 0 },
+  // 2026-12-24 基线：常用内置工具 baseline 默认放行后，简单问答/编码/自动化的可见面已放开；
+  // 仅 multi_agent 会额外拿到 Agent Teams 工具。15 格数值来自 e2e-auto --verbose 实测。
+  '1-standard': { tags: ['simple_qa'], allowed: 89, allow: 86, ask: 3, deny: 21, visible: 89, restrict: 1 },
+  '1-ptc': { tags: ['simple_qa'], allowed: 89, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 1 },
+  '1-minimal': { tags: ['simple_qa'], allowed: 89, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 1 },
+  '2-standard': { tags: ['coding'], allowed: 89, allow: 86, ask: 3, deny: 21, visible: 89, restrict: 1 },
+  '2-ptc': { tags: ['coding'], allowed: 89, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 1 },
+  '2-minimal': { tags: ['coding'], allowed: 89, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 1 },
+  '3-standard': { tags: ['automation', 'file_ops'], allowed: 89, allow: 86, ask: 3, deny: 21, visible: 89, restrict: 1 },
+  '3-ptc': { tags: ['automation', 'file_ops'], allowed: 89, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 1 },
+  '3-minimal': { tags: ['automation', 'file_ops'], allowed: 89, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 1 },
+  '4-standard': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 100, ask: 7, deny: 3, visible: 107, restrict: 2 },
+  '4-ptc': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2 },
+  '4-minimal': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 2 },
+  '5-standard': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 100, ask: 7, deny: 3, visible: 107, restrict: 2, newRestrict: 0 },
+  '5-ptc': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 1, ask: 0, deny: 0, visible: 1, restrict: 2, newRestrict: 0 },
+  '5-minimal': { tags: ['multi_agent', 'parallel'], allowed: 107, allow: 8, ask: 0, deny: 0, visible: 8, restrict: 2, newRestrict: 0 },
 };
 
 /** 高风险工具：在 approvalMode=ask 下必须走 ask，不能被静默 allow。 */
@@ -480,12 +480,12 @@ for (const { key, scene, preset, actual } of cellResults) {
   check('全量审计不含参数类键名', leaked, []);
 }
 
-// ---- 断言 8：PTC 场景 1 的 run_code 被拒且给出可操作理由
+// ---- 断言 8：PTC 场景 1 的 run_code 按常用内置工具基线放行（2026-12-24 起 baseline 默认放行）
 {
   const ptc1 = cellResults.find((c) => c.key === '1-ptc');
   const runCode = ptc1?.actual.decisions.find((d) => d.tool === 'run_code');
-  check('PTC×简单问答 run_code 决策', runCode?.kind, 'deny');
-  checkTrue('PTC×简单问答 run_code 拒绝码', runCode?.code === 'TOOL_NOT_ALLOWED', runCode?.code);
+  check('PTC×简单问答 run_code 决策', runCode?.kind, 'allow');
+  checkTrue('PTC×简单问答 run_code 为放行而非拒绝', runCode?.kind === 'allow' && runCode?.code === null, runCode?.code);
 }
 
 // ---- 断言 9：子会话不继承父高风险能力（矩阵 §2 子会话行）
@@ -600,7 +600,7 @@ for (const { key, scene, preset, actual } of cellResults) {
 // ---- 断言 12：断言总数必须精确匹配（防止误删断言后仍显示 PASS）
 // 变异测试发现：用 `>= 下限` 时删掉一条断言仍会通过（198→197 仍满足 >=197）。
 // 改成精确相等：删任何一条都会失败，需要同步更新这里的数字（有意为之的摩擦）。
-const EXPECTED_CHECK_TOTAL = 213;
+const EXPECTED_CHECK_TOTAL = 221;
 {
   // +1 是这条断言自身
   const total = checks.length + 1;
