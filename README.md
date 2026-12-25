@@ -6,6 +6,10 @@
 
 DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆默认放行；其他插件按用户意图开放，高风险操作仍需审批或拦截。
 
+## English overview
+
+**dsh-tools-access** is a DeepSeek Harness plugin for intent-based tool access control. It exposes only the tools allowed for the current turn, blocks disallowed calls before execution, requires approval for high-risk tools, enforces per-turn call and token budgets, and records an audit trail without storing raw arguments. Built-in tools, context compaction and context memory tools are allowed by default; tools from other plugins are opened according to user intent and required capabilities.
+
 ---
 
 ## Ai工具门禁看板
