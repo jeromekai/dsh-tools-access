@@ -6,6 +6,8 @@
 
 DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆默认放行；其他插件按用户意图开放，高风险操作仍需审批或拦截。
 
+兼容性：要求 DSH `^0.4.0-rc.1`（见 `engines.dsh`；覆盖 0.4.0-rc.1 及后续 0.4.x）。
+
 ## English overview
 
 **dsh-tools-access** is a DeepSeek Harness plugin for intent-based tool access control. It exposes only the tools allowed for the current turn, blocks disallowed calls before execution, requires approval for high-risk tools, enforces per-turn call and token budgets, and records an audit trail without storing raw arguments. Built-in tools, context compaction and context memory tools are allowed by default; tools from other plugins are opened according to user intent and required capabilities.
@@ -72,21 +74,24 @@ DSH 市场里有 1000+ 个门禁/权限类插件，多数只做其中**一件**�
 
 ## 安装
 
-**方式 1：本地目录（开发）**
+**方式 1：插件管理器（推荐，DSH 0.4+）**
+
+在 DSH 的插件页安装 `@kaijerome/dsh-tools-access`，或使用 `plugin_manager` 的 `install_bundle`。DSH 0.4 起 profile 已安装的 bundle 会从依赖自动发现，无需再手写 `dsh.profile.bundles`。
+
+**方式 2：本地目录（开发）**
 
 ```json
 // profile 的 package.json
-"dependencies": { "@kaijerome/dsh-tools-access": "link:E:/path/to/dsh-tools-access" },
-"dsh": { "profile": { "bundles": [..., "@kaijerome/dsh-tools-access"] } }
+"dependencies": { "@kaijerome/dsh-tools-access": "link:E:/path/to/dsh-tools-access" }
 ```
 
-**方式 2：npm**
+**方式 3：npm**
 
 ```powershell
-pnpm add @kaijerome/dsh-tools-access
+pnpm add @kaijerome/dsh-tools-access@^0.5.2
 ```
 
-然后在 profile 的 `dsh.profile.bundles` 里加入该包名，重载 DSH。
+然后重载 DSH。若仍在使用 DSH 0.3 等旧版本，才需要在 profile 的 `dsh.profile.bundles` 里加入该包名（0.4 起由依赖自动发现）。
 
 ## 快速开始
 

@@ -124,7 +124,8 @@ if (profile && pkg) {
   } else ok.push('profile dependencies 已 link 本插件');
 
   if (!inBundles) {
-    blockers.push('profile 的 dsh.profile.bundles 未包含本插件：重载后不会被加载');
+    if (linked) ok.push('profile 已安装本插件（DSH 0.4+ 会自动发现 profile bundle，无需写入 dsh.profile.bundles）');
+    else blockers.push('profile 的 dsh.profile.bundles 未包含本插件，且 profile dependencies 里也没有安装它：重载后不会被加载');
   } else ok.push('profile bundles 已包含本插件');
 
   // 关键：包名改了但 profile 没改 → 加载失败

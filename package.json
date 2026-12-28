@@ -1,6 +1,6 @@
 {
     "name":  "@kaijerome/dsh-tools-access",
-    "version":  "0.5.1",
+    "version":  "0.5.2",
     "private":  false,
     "type":  "module",
     "description":  "Intent-based tool access control for DeepSeek Harness: per-turn tool allowlist, quota, high-risk approval and audit. Restrict + block + audit in one gate.",
@@ -41,7 +41,7 @@
                  "url":  "https://github.com/jeromekai/dsh-tools-access/issues"
              },
     "engines":  {
-                    "dsh":  "^0.3.0-rc.2"
+                    "dsh":  "^0.4.0-rc.1"
                 },
     "scripts":  {
                     "test":  "node --test tests/*.test.js",
