@@ -89,7 +89,7 @@ DSH 市场里有 1000+ 个门禁/权限类插件，多数只做其中**一件**�
 **方式 3：npm**
 
 ```powershell
-pnpm add @kaijerome/dsh-tools-access@^0.5.2
+pnpm add @kaijerome/dsh-tools-access@^0.6.0
 ```
 
 然后重载 DSH。若仍在使用 DSH 0.3 等旧版本，才需要在 profile 的 `dsh.profile.bundles` 里加入该包名（0.4 起由依赖自动发现）。
