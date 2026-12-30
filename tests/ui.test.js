@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { createRegistry } from '../lib/registry.js';
+import { observeActivity, activitySnapshot } from '../lib/activity.js';
+import { buildTemplatePlan, POLICY_TEMPLATES } from '../lib/apply-plan.js';
 import {
   AUDIT_SNAPSHOT_LIMIT,
   buildDashboardSnapshot,
@@ -58,6 +60,161 @@ async function call(handler, method, path, body) {
   await handler(makeRequest(method, path, body), res);
   return res;
 }
+
+test('轻量监控只读可见会话，不读取历史审计，不返回参数或内部调用标识', async () => {
+  const states = new Map();
+  for (const id of ['live', 'gone', 'archived']) {
+    const state = { sessionId: id, turn: 4 };
+    observeActivity(state, 'tool_call', { tool: 'read', decision: 'allow', call_id: 'private', args: 'secret' }, 1000);
+    states.set(id, state);
+  }
+  let scanned = false;
+  const handler = createUiHandler({
+    states, clock: () => 6000, archivedSessionIds: ['archived'], knownSessionIds: ['archived', 'live'],
+    audit: { flush() { scanned = true; }, listEntries() { scanned = true; return []; } },
+  });
+  const res = await call(handler, 'GET', '/monitor');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().data.running, 1);
+  assert.equal(res.json().data.tasks[0].elapsedMs, 5000);
+  assert.equal(res.json().data.tasks[0].sessionId, 'live');
+  assert.doesNotMatch(res.body(), /secret|private|gone|archived/);
+  assert.equal((await call(handler, 'HEAD', '/monitor')).body(), '');
+  assert.equal((await call(handler, 'POST', '/monitor', '{}')).statusCode, 405);
+  assert.equal(scanned, false);
+});
+
+test('监控按调用区分审批等待、取消、运行和完成，重复结果不计两次', () => {
+  const state = demoState();
+  const snapshot = (now) => activitySnapshot(new Map([['s', state]]), () => false, now);
+  for (const id of ['a', 'b']) observeActivity(state, 'tool_call', { tool: 'write', decision: 'ask', call_id: id }, 0);
+  assert.equal(snapshot(119999).alerts.length, 0);
+  assert.equal(snapshot(120000).alerts[0].type, 'waiting');
+  observeActivity(state, 'reservation', { decision: 'released', call_id: 'a' }, 121000);
+  observeActivity(state, 'tool_result', { call_id: 'a', is_error: true }, 121000);
+  observeActivity(state, 'guard', { decision: 'allow', call_id: 'b' }, 122000);
+  const running = snapshot(123000);
+  assert.equal(running.approval, 0);
+  assert.equal(running.running, 1);
+  assert.equal(running.recent[0].status, 'cancelled');
+  observeActivity(state, 'tool_result', { call_id: 'b', is_error: false }, 125000);
+  observeActivity(state, 'tool_result', { call_id: 'b', is_error: true }, 126000);
+  assert.deepEqual(snapshot(127000).recent.map((item) => item.status), ['success', 'cancelled']);
+  assert.equal(snapshot(127000).running, 0);
+});
+
+test('异常提醒按会话和工具隔离，成功后重置连续失败，过期后消失', () => {
+  const state = { budgetRenewals: 3 };
+  const snapshot = (now) => activitySnapshot([['s', state]], () => false, now);
+  observeActivity(state, 'budget_renewal', {}, 0);
+  for (let i = 1; i <= 3; i++) {
+    observeActivity(state, 'tool_call', { tool: 'write', decision: 'deny', call_id: 'w' + i }, i);
+    observeActivity(state, 'tool_call', { tool: 'read', decision: 'allow', call_id: 'r' + i }, i);
+    observeActivity(state, 'tool_result', { call_id: 'r' + i, is_error: true }, i);
+  }
+  assert.deepEqual(snapshot(4).alerts.map((item) => item.type).sort(), ['denied', 'failed', 'renewals']);
+  observeActivity(state, 'tool_call', { tool: 'read', decision: 'allow', call_id: 'ok' }, 5);
+  observeActivity(state, 'tool_result', { call_id: 'ok', is_error: false }, 6);
+  assert.equal(snapshot(7).alertCount, 2);
+  assert.equal(snapshot(300010).alertCount, 0);
+  assert.equal(snapshot(300010).recent.length, 0);
+});
+
+test('监控限制大批量并发的返回数量，不复用已销毁会话的状态', () => {
+  const state = demoState();
+  for (let i = 0; i < 200; i++) {
+    observeActivity(state, 'tool_call', { tool: 'read', decision: 'allow', call_id: String(i) }, i);
+  }
+  const live = activitySnapshot([['s', state]], () => false, 130000);
+  assert.equal(live.running, 128);
+  assert.equal(live.tasks.length, 50);
+  assert.equal(live.alerts.length, 12);
+  state.disposed = true;
+  assert.equal(activitySnapshot([['s', state], ['other', demoState()]], () => false).running, 0);
+});
+
+test('七日用量跨年、本地零点、缺失与零值区分，实报与估算独立', () => {
+  const now = new Date(2027, 0, 1, 0, 30).getTime();
+  const before = new Date(2026, 11, 31, 23, 59).getTime();
+  const { usage } = buildDashboardSnapshot({
+    now, archivedSessionIds: ['hidden'],
+    auditAll: [
+      { event: 'tool_call', ts: new Date(before).toISOString(), decision: 'allow', estimated_tokens: 30 },
+      { event: 'tool_call', ts: new Date(now).toISOString(), decision: 'deny', estimated_tokens: 300 },
+    ],
+    usageSamples: [
+      { createdAt: before, actualTokens: 700, sessionId: 's' },
+      { createdAt: now, actualTokens: 300, sessionId: 's' },
+      { createdAt: now, actualTokens: 900, sessionId: 'child', rootSessionId: 'hidden' },
+    ],
+  });
+  assert.equal(usage.week.length, 7);
+  assert.equal(usage.week[0].day, '2026-12-26');
+  assert.equal(usage.week[0].chargedTokens, null);
+  assert.deepEqual(usage.week[5], { day: '2026-12-31', chargedTokens: 30, calls: 1, actualTokens: 700 });
+  assert.deepEqual(usage.week[6], { day: '2027-01-01', chargedTokens: 0, calls: 1, actualTokens: 300 });
+});
+
+test('预算模板只覆盖指定字段，保留原审批、警戒线和全局硬限', () => {
+  const raw = {
+    dailyBudget: { maxCalls: 50 }, monthlyBudget: { maxCalls: 500 },
+    scenarios: { coding: { approvalMode: 'deny', budget: { warnRatio: 0.6 } } },
+    budgetRenewal: { enabled: true, maxRenewals: 3 },
+  };
+  const initial = structuredClone(raw);
+  for (const template of POLICY_TEMPLATES) {
+    const plan = buildTemplatePlan(template.id, raw);
+    assert.equal(plan.available, true);
+    assert.deepEqual(plan.changes.map((row) => row.path), template.id === 'economy'
+      ? ['budgetRenewal.enabled']
+      : [`scenarios.${template.id}.budget.maxCalls`, `scenarios.${template.id}.budget.maxTokens`]);
+    assert.match(plan.applyYaml, /approvalMode: deny/);
+    assert.match(plan.applyYaml, /warnRatio: 0.6/);
+  }
+  assert.deepEqual(raw, initial);
+  assert.equal(buildTemplatePlan('economy', {}).noop, true);
+});
+
+test('模板接口只接受内置 ID，忽略客户端自带补丁并附带可见记录回放', async () => {
+  const handler = createUiHandler({
+    config: {}, rawConfig: { unknownTools: 'deny' }, archivedSessionIds: ['hidden'],
+    audit: { recent: ['a', 'hidden'].map((session_id) => ({ session_id, event: 'tool_call', tool: 'read', intent_tags: ['coding'] })) },
+  });
+  const listing = (await call(handler, 'GET', '/policy-versions')).json().data;
+  assert.equal(listing.templates.length, 5);
+  assert.equal((await call(handler, 'GET', '/template-plan')).statusCode, 405);
+  assert.equal((await call(handler, 'POST', '/template-plan', '{"id":"custom"}')).statusCode, 400);
+  const res = await call(handler, 'POST', '/template-plan', JSON.stringify({ id: 'coding', patch: { unknownTools: 'allow' } }));
+  const plan = res.json().data;
+  assert.equal(plan.targetId, 'coding');
+  assert.equal(plan.impact.sampled, 1);
+  assert.match(plan.applyYaml, /unknownTools: deny/);
+  assert.ok(plan.warnings.some((item) => item.includes('多意图')));
+});
+
+test('意图预演只计可见的真实轮次，忽略提交的配置和会话信息', async () => {
+  const phrase = '星桥脉络';
+  const recent = ['a', 'a', 'hidden', 'gone', 'b'].map((session_id, seq) => ({
+    session_id, seq, ts: new Date(1000 * seq).toISOString(), turn: 1, event: 'intent',
+    intent_tags: ['simple_qa'], user_input_summary: phrase,
+  }));
+  const handler = createUiHandler({
+    config: {}, rawConfig: { unknownTools: 'deny' }, knownSessionIds: ['a', 'hidden', 'b'],
+    archivedSessionIds: ['hidden'], audit: { recent },
+  });
+  const votes = recent.map(({ seq, ts }) => ({ seq, ts, tag: 'research', turn: seq }));
+  const preview = async (feedback) => (await call(handler, 'POST', '/intent-plan', JSON.stringify({
+    phrase, feedback, patch: { unknownTools: 'allow' },
+  }))).json().data;
+  assert.equal((await call(handler, 'GET', '/intent-plan')).statusCode, 405);
+  assert.equal((await preview(votes.slice(0, 4))).available, false);
+  const plan = await preview(votes);
+  assert.equal(plan.evidence.turns, 2);
+  assert.match(plan.applyYaml, /unknownTools: deny/);
+  assert.match(plan.applyYaml, /星桥脉络/);
+  assert.ok(plan.evidence.changed.some((row) => row.includes('deny → allow')));
+  assert.equal(plan.impact, null);
+});
 
 test('UI 快照过滤敏感审计内容并脱敏会话状态', () => {
   const registry = createRegistry();

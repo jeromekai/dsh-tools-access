@@ -183,6 +183,43 @@ function makeSyncRestrictingAgent(id, harness, toolNames = TOOLS) {
 
 const ENTER = (payload) => () => ({ kind: 'enter', messages: payload.messages ?? [] });
 
+test('个人规则从真实用户消息进入门禁、审计与看板，结果按调用配对', async () => {
+  let route;
+  const { ctx, emit, waterfall, effects } = makeHarness({
+    webServer: { register(value) { route = value; return () => {}; } },
+  });
+  const phrase = '星桥脉络';
+  const config = { llmFallback: false, personalRules: [{ phrase, tag: 'research' }] };
+  apply(ctx, config);
+  emit('ready');
+  const agent = makeAgent('personal-test');
+  try {
+    emit('agent/created', { agent });
+    const message = userMsg(phrase);
+    emit('agent/inbox/inserted', { agent, message });
+    const payload = { agent, messages: [message], turn: 1, step: 1 };
+    await waterfall('agent/pre-step', payload, ENTER(payload));
+    const exec = { name: 'read', agent, callId: 'personal-1', args: { path: 'private-path' } };
+    assert.equal((await waterfall('tools/pre-execute', exec, () => ({ kind: 'allow' }))).kind, 'allow');
+    emit('tools/result', exec, { isError: false });
+    let data;
+    await route.handler({ method: 'GET', url: '/api/tools-access/overview' }, {
+      setHeader() {}, end(body) { data = JSON.parse(body.toString()).data; },
+    });
+    assert.deepEqual(data.sessions[0].intentTags, dryRun(config, phrase).intentTags);
+    assert.deepEqual(data.sessions[0].intentTags, ['research']);
+    const call = data.audit.find((row) => row.event === 'tool_call');
+    assert.equal(call.personal_match, true);
+    assert.equal(call.visible, true);
+    assert.equal(call.parameter_check, 'passed');
+    assert.equal(call.outcome, 'success');
+    assert.equal(data.sessions[0].health.score, 100);
+    assert.doesNotMatch(JSON.stringify(data), /private-path/);
+  } finally {
+    for (const dispose of effects) if (typeof dispose === 'function') dispose();
+  }
+});
+
 test('简单问答：裁剪且 guard/预执行拒绝幻觉调用', async () => {
   const { ctx, emit, waterfall, guards } = makeHarness();
   apply(ctx, { llmFallback: false, audit: false });
@@ -230,6 +267,42 @@ test('明确多 Agent：进入白名单、需审批、guard 放行', async () =>
   assert.equal(guard({ name: 'agent_teams', agent }), undefined);
   assert.equal(guard({ name: 'bash', agent }), undefined, '内置 bash 属于默认放行来源');
   assert.ok(guard({ name: 'cua', agent }), '未获准的第三方插件仍被 guard 拦截');
+});
+
+test('关闭审计后运行监控仍随真实审批、guard、结果和会话销毁更新', async () => {
+  let route;
+  const { ctx, emit, waterfall, guards, effects } = makeHarness({
+    webServer: { register(value) { route = value; return () => {}; } },
+  });
+  apply(ctx, { llmFallback: false, audit: false, approvalMode: 'ask' });
+  emit('ready');
+  const inspect = async () => {
+    let result;
+    await route.handler({ method: 'GET', url: '/api/tools-access/monitor' }, {
+      setHeader() {}, end(body) { result = JSON.parse(body.toString()).data; },
+    });
+    return result;
+  };
+  const agent = makeAgent('monitor-session');
+  try {
+    assert.equal(route.auth, 'required');
+    emit('agent/created', { agent });
+    const message = userMsg('帮我并行开多个 agent 团队分析这个项目');
+    emit('agent/inbox/inserted', { agent, message });
+    const payload = { agent, messages: [message], turn: 1, step: 1 };
+    await waterfall('agent/pre-step', payload, ENTER(payload));
+    const exec = { name: 'agent_teams', agent, callId: 'mon-1' };
+    assert.equal((await waterfall('tools/pre-execute', exec, () => ({ kind: 'allow' }))).kind, 'ask');
+    assert.equal((await inspect()).approval, 1);
+    assert.equal(guards[0](exec), undefined);
+    assert.equal((await inspect()).running, 1);
+    emit('tools/result', exec, { isError: false });
+    assert.equal((await inspect()).recent[0].status, 'success');
+    emit('agent/disposed', { agent });
+    assert.deepEqual((await inspect()).recent, []);
+  } finally {
+    for (const dispose of effects) if (typeof dispose === 'function') dispose();
+  }
 });
 
 test('高风险工具在 approvalMode=deny 时直接拒绝', async () => {
@@ -966,6 +1039,36 @@ test('onBudgetExceeded=ask 对轮预算转审批时保留账本预留，批准�
     if (old === undefined) delete process.env.DSH_TOOLS_ACCESS_LEDGER;
     else process.env.DSH_TOOLS_ACCESS_LEDGER = old;
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Windows 上 SQLite 句柄可能稍后释放 */ }
+  }
+});
+
+test('上一轮审批延迟取消不应退还当前轮已消耗的次数', async () => {
+  const { ctx, emit, waterfall, effects } = makeHarness();
+  apply(ctx, {
+    llmFallback: false, audit: false, approvalMode: 'ask',
+    budget: { maxCalls: 1, maxTokens: 100000 },
+    dailyBudget: { maxCalls: 10, maxTokens: 100000 },
+  });
+  const agent = makeAgent('delayed-approval');
+  emit('agent/created', { agent });
+  const start = async (turn, text) => {
+    const message = userMsg(text);
+    emit('agent/inbox/inserted', { agent, message });
+    const payload = { agent, messages: [message], turn, step: 1 };
+    await waterfall('agent/pre-step', payload, ENTER(payload));
+  };
+  const call = (name, callId) => waterfall('tools/pre-execute', { agent, name, callId }, () => ({ kind: 'allow' }));
+  try {
+    await start(1, '帮我并行开多个 agent 团队分析这个项目');
+    assert.equal((await call('agent_teams', 'pending')).kind, 'ask');
+    await start(2, '帮我读取代码文件');
+    assert.equal((await call('read', 'new')).kind, 'allow');
+    emit('tools/result', { name: 'agent_teams', callId: 'pending', agent }, {
+      isError: true, error: { info: { code: 'APPROVAL_CANCELLED' } },
+    });
+    assert.equal((await call('read', 'again')).kind, 'deny');
+  } finally {
+    for (const dispose of effects) if (typeof dispose === 'function') dispose();
   }
 });
 

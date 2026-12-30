@@ -51,15 +51,16 @@
 
 **归属边界**：DSH 自带的 `ctx.tools.register` 只把工具名和定义放入注册表，不携带动态 owner 元数据。看板根据内置工具名单、已知上下文/记忆插件与工具名称映射判断来源；`registryOverrides` 不能借 `dsh-tool-*` 前缀冒充内置工具。无法确认的归属一律保留为“尚未登记”，不会猜测。若第三方插件注册了不在已知映射中的工具，它会作为第三方扩展或尚未登记显示，而不是伪称已准确识别安装包。
 
-## 五个视图
+## 六个视图
 
 | 视图 | 回答的问题 | 主要交互 |
 |---|---|---|
 | **总览** | 现在有哪些工具、哪些会话正在运行，常用工具和额度情况如何？ | 看使用前须知与四项统计；点选会话切换“当前会话”；会话面板加高展示更多进行中的会话；最近调用去重后只保留少量不同结果，底边与“工具来自哪里”对齐；安全防护右上角可点开查看已开启的防护明细；从焦点会话跳到工具清单或调用预演 |
+| **运行监控** | 哪些调用在等待审批、执行或连续失败？ | 查看运行状态、异常和最近结果；在七日用量图上切换指标、点选日期查看具体数值 |
 | **工具清单** | 有哪些工具、谁提供的、用来做什么、当前会话能不能用？ | 按名称、插件名、插件 id 或用途搜索；用图形块按使用情况与来源筛选；切换当前会话；在固定高度的图谱里按插件查看色块，点选后看完整信息 |
 | **调用预演** | 如果我对 AI 说这句话，它可能在做什么、哪些工具可以直接用或需要批准？ | 输入假想请求或点示例；左右卡片底边对齐；用图形块按结果筛选；结果按可以直接用 / 需要批准 / 未放行分成色块岛；`Ctrl / ⌘ + Enter` 提交 |
-| **调用记录** | 刚才 AI 尝试调用哪个工具的什么工具，结果怎样，为什么？ | 用分布条和图例按类别筛选；相同结果去重后以双列色块展示并标明重复次数；点选后右侧看来源卡、自然语言原因和脱敏技术信息；左右卡片底边对齐 |
-| **策略版本** | 最近生效过哪些策略配置、每次改了什么、如何回到旧版本？ | 查看版本时间线（创建时间、最近生效、相对上一版变更数与指纹）；选中版本后点「生成回滚覆盖块」，查看与当前生效配置的 diff、字段级变更和可复制的完整覆盖块；只生成建议，不写配置 |
+| **调用记录** | 刚才 AI 尝试调用哪个工具，结果怎样，为什么？ | 按类别筛选；工具调用和意图事件逐条保留，其他相同结果合并并标明重复次数；点选后查看工具决策链、来源、原因与意图纠正入口 |
+| **策略版本** | 怎样回滚或按场景调整预算？ | 在「版本历史」查看变更与回滚；在「策略模板」选取预算方案。两者均支持字段级差异、历史回放和复制覆盖块，不写配置 |
 
 ![工具清单](assets/tools.png)
 
@@ -85,6 +86,16 @@
 | 来源未知或未登记 | “这个工具的来源尚未确认，默认不开放。” |
 
 调用记录中的“为什么会这样处理”按事件给出自然语言解释，下面再展示命中的规则名与规则 id；不把字段名当作用户说明。
+
+## 候选版：评分、预测和个人规则
+
+总览和工具清单的会话区使用 `sessions[].health`、`sessions[].forecast`。健康度统计当前轮最近 20 次有明确结论的调用（受最近 240 条事件窗口限制），不把缺结果、取消审批当成失败。预测使用同会话最近 30 次可核对成本的计费调用，不足 5 次不预测。点击说明可查看样本、扣分或估算依据。
+
+工具决策链以同会话 `call_id` 关联后续事件，按发生顺序区分放行、审批预留结算或退还、守卫拦截和执行结果。早期记录缺字段时不补造通过结论。该关联仅用于总览快照，不改动原始审计或导出文件。
+
+意图纠正保存在当前浏览器同源 `localStorage`，最多 100 条，每条仅包含序号、时间、纠正标签和自填短语，不自动保存用户消息。请勿填写敏感信息。可在对应记录撤销，或二次确认后清空本机反馈。归档或删除会话不会清理浏览器数据，但相应记录不能作规则证据。
+
+填写短语后点击「保存并预演」，客户端向 `POST /api/tools-access/intent-plan` 发送 `{ phrase, feedback: [{ seq, ts, tag }] }`。服务端重新核对可见审计和轮次，返回不可用原因，或 `evidence`、`changes`、`diff`、`applyYaml` 和警告。预演只依据输入摘要，不使用原始工具参数，不执行调用。按钮只复制覆盖块，不修改宿主配置。
 
 ## 设计取向
 
@@ -256,7 +267,7 @@
 ## 加载、刷新与错误处理
 
 - 首次挂载拉取 `/overview`；加载中显示加载状态，失败显示可重试的错误卡片，不渲染伪造数据。
-- 默认每 20 秒静默刷新一次，页面隐藏时跳过轮询；顶栏可暂停/恢复自动同步，也可手动刷新快照。刷新失败保留上一份快照并显示告警。
+- 默认每 20 秒静默刷新快照。仅在「运行监控」页，每 3 秒额外请求一次 `GET /api/tools-access/monitor`，不扫描全量审计。页面隐藏时跳过轮询；顶栏可暂停/恢复自动同步，也可手动刷新。刷新失败保留上一份快照并显示告警。
 - 推演结果仅来自 `/simulate`；请求期间禁用提交，失败在表单内显示后端返回的可读原因。
 - 切换会话会同时更新工具清单的当前上下文与推演默认带入的上下文；总览与工具清单之间切换保持同一选中会话。
 - 搜索与筛选在客户端完成；清空搜索、切换类别不会丢失当前会话或自动同步设置。
@@ -283,13 +294,18 @@
 - 某些高风险工具即使属于“常用工具”，也会显示“需批准”，这是有意的安全行为，不应把这类状态解读为配置错误。
 ## 新增：用量预算、纠偏建议与全量审计（2026-12-24）
 
-- **总览「用量与周期预算」卡片**：展示全量 `tool_call` 的调用次数 / 放行数 / 拦截数 / 估算 token，按工具前 5 名，以及日 / 月周期预算的已用量和剩余量。未配置周期预算时仅提示未配置，不显示伪造数据。
-- **调用记录「误拒纠偏建议」**：对 `tool_call` 且 `decision=deny` 的事件，详情里展示 `remediation`（标题、解释、`dryRun` 验证结论）；点「生成配置 diff」后展示结构化变更清单、unified diff，以及可直接粘贴的**完整** `cordis.patch.yml` 覆盖块（`- id: tools-access` + 完整 `config`），可一键复制。DSH 覆盖块的 `config` 是整体替换（不会深合并），所以覆盖块保留用户原有配置字段而不只是局部片段；纯建议，不会自动改配置或写任何文件。
+- **运行状态**：`GET /api/tools-access/monitor` 返回 `generatedAt / running / approval / tasks / alertCount / alerts / recent`。可见会话按总览规则过滤；当前任务按开始时间升序取前 50 条，最近结果与异常分别最多显示 12 条。审批通过后执行时间重新起算。此接口不提供审批和中断操作。
+- **七日趋势**：`usage.week` 按宿主本地日历连续返回七天，`calls` 为调用尝试次数，`chargedTokens` 为工具估算，`actualTokens` 为账本中的模型实报。无样本的日期显示「—」而非 0，模型数据与总览共用最近 500 条样本，不能据此推算完整账单。
+- **策略模板**：版本列表中的 `templates` 提供选项，`POST /api/tools-access/template-plan` 只接受内置模板标识，如 `{ "id": "coding" }`。未知标识返回 400 `INVALID_TEMPLATE_ID`。返回与回滚相同的 `changes / diff / applyYaml / warnings / impact` 预览，不登记新版本。
+- **总览「用量与周期预算」卡片**：日、月全局额度各自显示次数和 Token 进度条。`usage.total.calls` 是尝试次数，`estimatedTokens` 保留全部尝试的估算值；卡片和 `byCost` 排行使用 `chargedCalls / chargedTokens`，仅统计可见审计中直接放行和已结算的审批。`usage.provider` 独立显示真实模型用量，取最近 500 条账本样本中的可见轮次，`byModel` 最多返回 5 个模型，账本不可用时为 `null`。
+- **调用记录「拒绝诊断」**：对近期 `tool_call` 且 `decision=deny` 的事件展示原因和建议。只有可生成补丁时才显示「生成配置 diff 并回放」；日月硬限、会话树硬限、租约到期不建议单轮增额。`budget_limit` 包含调用当时的额度与用量，旧记录缺少快照时按原因保守判断。
+- **历史调用回放**：可用的纠偏与回滚方案都返回 `impact`。`sampled` 是至多 100 次最近可见调用，`skipped` 是信息不足、无法还原的预算、参数拦截或外部限制；余下调用分别用当前与候选配置推演。`allow / ask / deny` 仅统计**转为**该结果的次数，`unchanged` 为不变次数。`examples` 最多提供 5 个变化样例，仅包含序号、工具和前后决策。回放不读取原始参数，不执行工具、不推演续期和实时账本。
+- **历史存储状态**：写盘失败时版本列表返回 `storage: 'memory'` 和 `writeFailed: true`，页面提示最新变更可能在重启后丢失。再次保存成功后清除告警。显式内存模式不提示写入错误。
 - **`POST /api/tools-access/apply-plan`**：body `{ "seq": 审计序号 }`（正整数）。服务端按序号从审计中定位记录并复用 `buildRemediation` 生成方案，返回 `{ ok: true, data: { available, seq, tool, code, title, pluginId, noop, changes, diff, applyYaml, validation, warnings, verification } }`。`available=false` 时带 `reason`（如参数级安全拦截没有可应用补丁）；未知序号 404 `AUDIT_NOT_FOUND`、非法序号 400 `INVALID_SEQ`、非 POST 405。只读接口：不写配置、不写审计、不调用工具。
-- **策略版本与回滚（2026-12-30）**：`lib/policy-history.js` 在插件每次 `apply`（启动/重载）时登记宿主传入的原始配置：稳定序列化 SHA-256 去重（相同配置只刷新 `lastSeenAt`）、配置变化才新增版本并记录相对上一版的 `changes`、最多保留 30 个版本（裁剪最旧）。历史存于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖（`:memory:` 仅内存）。看板新增第五个页签「策略版本」：
+- **策略版本与回滚（2026-12-30）**：`lib/policy-history.js` 在插件每次 `apply`（启动/重载）时登记宿主传入的原始配置：稳定序列化 SHA-256 去重（相同配置只刷新 `lastSeenAt`）、配置变化才新增版本并记录相对上一版的 `changes`、最多保留 30 个版本（裁剪最旧）。历史存于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖（`:memory:` 仅内存）。看板「策略版本」使用以下接口：
   - **`GET /api/tools-access/policy-versions`**：返回 `{ ok: true, data: { available, schema, currentId, count, maxVersions, storage, versions } }`，`versions` 为新 → 旧元数据（`id / seq / hash / shortHash / createdAt / lastSeenAt / isCurrent / changeCount / changes`），**不含完整 `config`**；未注入历史时返回 `available: false` 与空列表。
   - **`POST /api/tools-access/policy-versions/rollback-plan`**：body `{ "id": "v2" }`。返回 `{ available, targetId, currentId, noop, changes, diff, applyYaml, validation, warnings }`；`changes/diff` 是「当前生效配置 → 目标版本」，`applyYaml` 是目标版本的完整配置覆盖块。与当前配置一致时 `noop: true` 并提示无需回滚；未知版本 404 `VERSION_NOT_FOUND`、非法 id 400 `INVALID_VERSION_ID`、非 POST 405。只读：不写配置、不写历史、不调用工具；应用由用户复制覆盖块并粘贴到 profile 的 `cordis.patch.yml`，重载 DSH 时该配置会被登记为新版本。
-- **导出**：调用记录右上角「导出 JSONL」链接下载 `GET /api/tools-access/audit/export` 的附件。
+- **导出**：调用记录右上角「导出 JSONL」链接下载 `GET /api/tools-access/audit/export` 的附件。检索、导出和策略回放与总览使用相同的归档及已删除会话过滤条件。
 - **`GET /api/tools-access/audit`**：只读分页检索，参数 `page`（默认 1）、`pageSize`（默认 50，最大 200）、`event`、`decision`、`tool`、`sessionId`、`q`（工具 / 插件 / 会话 / 原因子串）、`order`（默认 `desc` 最新在前，`asc` 反之）。返回 `{ ok: true, data: { total, page, pageSize, pageCount, order, entries, remediation } }`。
 - **`GET /api/tools-access/audit/export`**：同一组筛选条件（不分页），返回 `application/x-ndjson` 附件（`Content-Disposition: attachment`）；`HEAD` 只返回头。
 - **`/overview` 新字段**：`usage`、`periodBudget`、`remediation`（见上文接口约束；归档/已删除会话的用量同样被排除）。

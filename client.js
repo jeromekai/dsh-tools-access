@@ -538,6 +538,57 @@ window.__ModuleLoader__.load({
 .ta-apply-diff{max-height:280px}
 .ta-apply-yaml{max-height:320px}
 .ta-apply-warn{color:var(--ta-amber)}
+.ta-usage-line{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;font-size:12px;line-height:1.65;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ta-usage-line>span:last-child{color:var(--ta-muted)}
+.ta-usage-group,.ta-period{margin-top:12px;padding-top:11px;border-top:1px solid var(--ta-border)}
+.ta-usage-group summary{font-size:12px;font-weight:600;color:var(--ta-text);cursor:pointer;line-height:1.7}
+.ta-usage-group summary:hover,.ta-usage-group summary:focus-visible{color:var(--ta-accent)}
+.ta-usage-group[open] summary{margin-bottom:7px}
+.ta-period .ta-recent-bar{height:6px;margin:4px 0 8px}
+.ta-impact{padding:12px;margin:10px 0;background:var(--ta-surface-2);border-radius:10px;border:1px solid var(--ta-border);overflow-wrap:anywhere}
+.ta-impact .ta-usage-line{margin:4px 0}
+.ta-impact .ta-chips{margin:8px 0}
+.ta-impact strong,.ta-period strong{font-size:13px;color:var(--ta-text)}
+.ta-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.ta-insights .ta-impact{margin:0;min-width:0}
+.ta-insights summary,.ta-feedback summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ta-text);overflow-wrap:anywhere}
+.ta-insights summary::marker,.ta-feedback summary::marker{color:var(--ta-accent)}
+.ta-insights summary:focus-visible,.ta-feedback summary:focus-visible,.ta-feedback .ta-select:focus-visible{outline:2px solid var(--ta-accent);outline-offset:3px}
+.ta-insights .ta-card-desc{margin-top:6px}
+.ta-chain{list-style:none;padding:0;margin:9px 0 0;display:grid}
+.ta-chain li{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px;padding:0 0 10px 17px;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.ta-chain li:last-child{padding-bottom:0}
+.ta-chain li:not(:last-child)::before{content:"";position:absolute;top:9px;bottom:-9px;left:4px;border-left:1px solid var(--ta-border)}
+.ta-chain li::after{content:"";position:absolute;top:6px;left:1px;width:7px;height:7px;border-radius:50%;background:var(--ta-accent)}
+.ta-chain li[data-stop]::after{background:currentColor}
+.ta-chain li span:first-child{color:var(--ta-muted)}
+.ta-feedback{min-width:0;overflow-wrap:anywhere}
+.ta-feedback-body{display:grid;gap:9px;margin-top:10px;grid-template-columns:minmax(0,1fr)}
+.ta-feedback .ta-select{appearance:auto;min-width:0;padding-right:10px;font-size:13px}
+.ta-feedback input.ta-select{cursor:text}
+.ta-feedback .ta-chips{flex-wrap:wrap}
+.ta-monitor-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,1fr);align-items:start;gap:16px}
+.ta-monitor-grid .ta-card-head,.ta-versions .ta-card-head{flex-wrap:wrap;align-items:center}
+.ta-monitor-row{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;padding:13px 0;border-top:1px solid var(--ta-border);font-size:13px;font-variant-numeric:tabular-nums}
+.ta-monitor-row:last-child{padding-bottom:0}
+.ta-monitor-info{flex:1 1 155px;min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.ta-monitor-info code{font-family:var(--ta-mono);font-weight:600}
+.ta-monitor-info small{display:block;color:var(--ta-muted);font-size:12px;line-height:1.6}
+.ta-monitor-row time{color:var(--ta-muted);font-family:var(--ta-mono);font-size:12px}
+.ta-monitor-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid var(--ta-border);font-size:13px}
+.ta-monitor-alert svg{color:var(--ta-amber);flex-shrink:0;margin-top:2px}
+.ta-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:14px 0 10px}
+.ta-root .ta-day{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;padding:5px 0;border:0;color:var(--ta-muted);background:none;cursor:pointer;font-size:11px;font-variant-numeric:tabular-nums;border-radius:8px}
+.ta-day:is(:hover,[aria-pressed=true]){color:var(--ta-text);background:var(--ta-surface-2)}
+.ta-day-track{display:flex;align-items:flex-end;height:100px;width:clamp(14px,4cqw,30px);background:color-mix(in srgb,var(--ta-border) 46%,transparent);border-radius:6px;overflow:hidden}
+.ta-day-track i{display:block;width:100%;background:var(--ta-accent);border-radius:5px;opacity:.65}
+.ta-day[aria-pressed=true] i{opacity:1}
+.ta-templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:9px;margin-top:12px}
+.ta-root .ta-template{display:flex;flex-direction:column;gap:5px;padding:14px;text-align:left;border-radius:12px;border:1px solid var(--ta-border);background:var(--ta-surface-2);cursor:pointer;color:var(--ta-text);font-size:14px;line-height:1.5}
+.ta-template small{font-size:12px;color:var(--ta-muted)}
+.ta-template:is(:hover,[aria-pressed=true]){border-color:var(--ta-accent);background:color-mix(in srgb,var(--ta-accent) 9%,var(--ta-surface))}
+.ta-template[aria-pressed=true] strong{color:var(--ta-accent)}
+.ta-detail-block>small,.ta-apply-block>small,.ta-apply-changes,.ta-apply-notes,.ta-apply-changes code{font-size:12px}
 .ta-version-list{display:flex;flex-direction:column;gap:8px}
 .ta-version-item{display:flex;align-items:flex-start;gap:11px;width:100%;padding:11px 12px;border:1px solid var(--ta-border);border-radius:13px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent);color:var(--ta-text);text-align:left;cursor:pointer;font:inherit;transition:border-color .16s ease,background .16s ease}
 .ta-version-item:hover{border-color:var(--ta-border-strong);background:var(--ta-overlay)}
@@ -586,6 +637,7 @@ window.__ModuleLoader__.load({
   .ta-result-meta,.ta-sim-tiles{grid-template-columns:minmax(0,1fr)}
 }
 @container ta (max-width:800px){
+  .ta-monitor-grid{grid-template-columns:minmax(0,1fr)}
   .ta-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ta-stat{min-height:132px}
   .ta-rule-banner{grid-template-columns:minmax(0,1fr);gap:13px}
@@ -604,7 +656,7 @@ window.__ModuleLoader__.load({
   .ta-hero-meta{margin-left:0}
   .ta-hero-actions{padding-top:2px}
   .ta-btn{padding:7px 10px;font-size:11.5px}
-  .ta-tabs{width:100%}
+  .ta-tabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .ta-tab{flex:1;padding:7px 8px;font-size:12px;gap:5px}
   .ta-card{padding:16px;border-radius:17px}
   .ta-rule-banner{gap:12px;padding:15px}
@@ -632,6 +684,10 @@ window.__ModuleLoader__.load({
   .ta-audit-board{max-height:440px}
 }
 @container ta (max-width:520px){
+  .ta-templates{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ta-root .ta-template{padding:10px}
+  .ta-template:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  .ta-root .ta-tab{font-size:12px}
   .ta-hero-top{flex-direction:column}
   .ta-hero-actions{justify-content:flex-end;width:100%}
   .ta-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -729,6 +785,9 @@ window.__ModuleLoader__.load({
       guard: { label: '安全检查', tone: 'amber', dynamic: true },
       escape: { label: '紧急接管', tone: 'amber' },
       budget: { label: '额度提醒', tone: 'amber' },
+      budget_hard_limit: { label: '达到预算硬限', tone: 'red' },
+      budget_renewal: { label: '本轮额度续期', tone: 'teal' },
+      budget_calibration: { label: '预算校准', tone: 'blue' },
       llm: { label: '模型辅助判断', tone: 'blue' },
       discovery: { label: '发现工具', tone: 'gray' },
       rule_health: { label: '规则检查', tone: 'amber' },
@@ -947,7 +1006,7 @@ window.__ModuleLoader__.load({
     function auditGroup(entry) {
       const event = entry.event;
       if (event === 'intent' || event === 'capability_grant' || event === 'restrict' || event === 'llm' || event === 'escape' || event === 'discovery' || event === 'rule_health') return 'intent';
-      if (event === 'budget' || event === 'reservation') return 'budget';
+      if (event === 'budget' || event === 'reservation' || event?.startsWith('budget_')) return 'budget';
       if (event === 'compat' || event === 'error' || event === 'tool_result') return 'system';
       return 'decision';
     }
@@ -1287,6 +1346,37 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function TaskInsights({ session }) {
+      const { health, forecast } = session;
+      if (forecast == null && health == null) return null;
+      const range = forecast?.available && (forecast.typical === forecast.conservative
+        ? String(forecast.typical) : forecast.conservative + '–' + forecast.typical);
+      return h('div', { className: 'ta-insights' },
+        h('div', { className: 'ta-impact' },
+          h('div', { className: 'ta-usage-line' },
+            h('strong', null, '任务健康度'),
+            health ? h(Badge, { tone: health.score >= 80 ? 'teal' : health.score >= 60 ? 'amber' : 'red' }, health.score + ' / 100') : null
+          ),
+          health ? h('details', null,
+            h('summary', null, '本轮最近 ' + health.samples + ' 次 · ' + (health.deductions.length ? '查看扣分' : '未扣分')),
+            ...health.deductions.map(({ label, points }) => h('div', { className: 'ta-usage-line', key: label },
+              h('span', null, label), h('strong', null, '−' + points))),
+            h('p', { className: 'ta-card-desc' }, '从 100 分起算，反映调用是否顺畅，不评价任务质量。审批取消和未知结果不计分。')
+          ) : h('p', { className: 'ta-card-desc' }, '本轮还没有可评分的调用。')
+        ),
+        h('div', { className: 'ta-impact' },
+          h('div', { className: 'ta-usage-line' }, h('strong', null, '预算预测'),
+            forecast?.available ? h(Badge, { tone: forecast.risk === 'low' ? 'teal' : 'amber' }, '约剩 ' + range + ' 次') : null),
+          forecast?.available ? h('details', null,
+            h('summary', null, '主要限制：' + forecast.limiting),
+            h('p', { className: 'ta-card-desc' }, '本会话最近 ' + forecast.samples + ' 次计费调用，单次估算均值 '
+              + formatCount(forecast.mean) + '、P90 ' + formatCount(forecast.p90) + ' Token。按较高成本和均值分别估算，不含未来续期和模型实报。')
+          ) : h('p', { className: 'ta-card-desc' }, (forecast?.samples || 0) < 5
+            ? '需要 5 次计费调用，已有 ' + (forecast?.samples || 0) + ' 次。' : '缺少有效额度或消耗数据。')
+        )
+      );
+    }
+
     function FocusCard({ session, sessions, onExplore, onSimulate, now, sessionTitles }) {
       const index = session ? sessions.findIndex((item) => item.id === session.id) : -1;
       const title = session ? sessionTitleOf(session.id, sessionTitles) : '';
@@ -1324,6 +1414,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'ta-chip ta-accent-blue', title: session.scenario || '默认场景' }, session.scenario || '默认场景')
           ),
           h(SessionFacts, { session }),
+          h(TaskInsights, { session }),
           notes.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '13px' } }, ...notes) : null,
           h('div', { className: 'ta-focus-footer' },
             h('button', { type: 'button', className: 'ta-btn', onClick: onExplore }, '查看这个会话的工具', h(Icon, { name: 'arrowRight', size: 14 }))
@@ -1457,30 +1548,36 @@ window.__ModuleLoader__.load({
       );
     }
 
-    /** 成本治理：用量聚合 + 周期预算（数据来自 /overview 的 usage / periodBudget）。 */
+    function PeriodMeter({ label, used, max, warnRatio }) {
+      const ratio = max > 0 ? Math.min(1, used / max) : 1;
+      const color = ratio >= 1 ? 'var(--ta-red)' : ratio >= warnRatio ? 'var(--ta-amber)' : 'var(--ta-accent)';
+      const remaining = Math.max(0, max - used);
+      return h(Fragment, null,
+        h('div', { className: 'ta-usage-line' },
+          h('span', null, label + ' ' + formatCount(used) + ' / ' + formatCount(max)),
+          h('span', { style: { color } }, remaining ? '剩余 ' + formatCount(remaining) : '已用完')
+        ),
+        h('div', { className: 'ta-recent-bar', role: 'meter', 'aria-label': label + '用量', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.floor(ratio * 100) },
+          h('span', { style: { width: ratio * 100 + '%', background: color } })
+        )
+      );
+    }
+
+    /** 周期硬限、工具估算和模型实报按各自的统计口径展示。 */
     function UsageBudgetCard({ usage, periodBudget }) {
       const u = usage && typeof usage === 'object' ? usage : null;
       const hasPeriod = Boolean(periodBudget && (periodBudget.day || periodBudget.month));
       if (!u && !hasPeriod) return null;
       const total = (u && u.total) || { calls: 0, estimatedTokens: 0, allow: 0, deny: 0 };
-      const tools = u && Array.isArray(u.byTool) ? u.byTool.slice(0, 5) : [];
+      const tools = u?.byCost ?? [];
+      const provider = u?.provider;
       const periodBlock = (name, label) => {
         const p = periodBudget && periodBudget[name];
         if (!p) return null;
-        const callRatio = p.maxCalls > 0 ? Math.min(1, (Number(p.usedCalls) || 0) / p.maxCalls) : 0;
-        return h('div', { key: name, style: { marginTop: '8px' } },
-          h('div', { className: 'ta-quota-foot' },
-            h('span', null, label + '预算 · ' + (p.key || '')),
-            h('span', { style: { color: callRatio >= 1 ? 'var(--ta-red)' : callRatio >= 0.8 ? 'var(--ta-amber)' : 'var(--ta-muted)' } },
-              (p.usedCalls || 0) + ' / ' + (p.maxCalls || 0) + ' 次')
-          ),
-          h('div', { className: 'ta-recent-bar', role: 'img', 'aria-label': label + '预算已用 ' + (p.usedCalls || 0) + ' 次，上限 ' + (p.maxCalls || 0) },
-            h('span', { style: { width: (callRatio * 100) + '%', background: callRatio >= 1 ? 'var(--ta-red)' : callRatio >= 0.8 ? 'var(--ta-amber)' : 'var(--ta-accent)' } })
-          ),
-          h('div', { className: 'ta-quota-foot' },
-            h('span', null, '剩余 ' + (p.remainingCalls ?? 0) + ' 次'),
-            h('span', null, 'token ' + formatCount(p.usedTokens || 0) + ' / ' + formatCount(p.maxTokens || 0))
-          )
+        return h('div', { key: name, className: 'ta-period' },
+          h('div', { className: 'ta-usage-line' }, h('strong', null, label + '全局预算'), h('span', null, p.key)),
+          h(PeriodMeter, { label: '调用次数', used: p.usedCalls, max: p.maxCalls, warnRatio: p.warnRatio ?? 0.8 }),
+          h(PeriodMeter, { label: 'Token', used: p.usedTokens, max: p.maxTokens, warnRatio: p.warnRatio ?? 0.8 })
         );
       };
       return h('section', { className: 'ta-card' },
@@ -1489,26 +1586,53 @@ window.__ModuleLoader__.load({
             h('p', { className: 'ta-overline' }, 'Usage & budgets'),
             h('h2', { className: 'ta-card-title' }, '用量与周期预算')
           ),
-          h('span', { className: 'ta-count', title: '全部已记录的 tool_call 次数' }, formatCount(total.calls))
+          h('span', { className: 'ta-count' }, formatCount(total.calls) + ' 次尝试')
         ),
-        h('p', { className: 'ta-card-desc', style: { marginBottom: '10px' } },
-          '按全部调用记录汇总：已放行 ' + formatCount(total.allow) + ' 次，被拦截 ' + formatCount(total.deny) + ' 次，估算 token ' + formatCount(total.estimatedTokens) + '。'
+        h('p', { className: 'ta-card-desc' },
+          '可见调用记录中，直接放行或审批后结算 ' + formatCount(total.chargedCalls) + ' 次，估算 ' + formatCount(total.chargedTokens) + ' Token。'
         ),
-        tools.length
-          ? h('div', null,
-              ...tools.map((item) => h('div', { key: item.tool, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '4px 0' } },
-                h('code', { title: item.tool, style: { fontSize: '11px' } }, item.tool),
-                h('span', { style: { color: 'var(--ta-muted)', fontSize: '11px', fontVariantNumeric: 'tabular-nums' } },
-                  formatCount(item.calls) + ' 次 · ' + formatCount(item.estimatedTokens) + ' token')
-              ))
-            )
-          : null,
         hasPeriod
-          ? h('div', { style: { marginTop: tools.length ? '10px' : '0' } },
+          ? h(Fragment, null,
               periodBlock('day', '今日'),
               periodBlock('month', '本月')
             )
-          : h('p', { className: 'ta-card-desc', style: { marginTop: '8px' } }, '未配置日 / 月周期预算；可在配置里设置 dailyBudget / monthlyBudget。')
+          : h('p', { className: 'ta-card-desc' }, '未设置日 / 月预算。'),
+        tools.length ? h('details', { className: 'ta-usage-group' },
+          h('summary', null, '工具用量排行 · 估算 Token'),
+          ...tools.map((item) => h('div', { className: 'ta-usage-line', key: item.tool },
+            h('code', null, item.tool), h('span', null, formatCount(item.chargedCalls) + ' 次 · ' + formatCount(item.chargedTokens))
+          ))
+        ) : null,
+        provider?.turns ? h('details', { className: 'ta-usage-group' },
+          h('summary', null, '模型实报 · ' + formatCount(provider.turns) + ' 轮 · ' + formatCount(provider.tokens) + ' Token'),
+          ...provider.byModel.map((row) => h('div', { className: 'ta-usage-line', key: row.model },
+            h('code', null, row.model), h('span', null, formatCount(row.actualTokens))
+          )),
+          h('p', { className: 'ta-card-desc' }, '取账本最近 500 条样本中的可见轮次，列出用量最高的 5 个模型。整轮用量与工具估算不相加。')
+        ) : h('p', { className: 'ta-card-desc' }, provider ? '暂无模型实报样本。' : '模型用量账本暂不可用。')
+      );
+    }
+
+    function PolicyImpact({ impact }) {
+      if (!impact) return null;
+      const labels = { allow: '放行', ask: '需审批', deny: '拒绝' };
+      const compared = impact.sampled - impact.skipped;
+      return h('section', { className: 'ta-impact', 'aria-label': '历史调用回放', role: 'status' },
+        h('div', { className: 'ta-usage-line' },
+          h('strong', null, '历史调用回放'),
+          h('span', null, '已对比 ' + compared + ' 条 · 跳过 ' + impact.skipped + ' 条')
+        ),
+        compared ? h('div', { className: 'ta-chips' },
+          h(Badge, { tone: impact.allow ? 'amber' : 'gray' }, '转为放行 ' + impact.allow),
+          h(Badge, { tone: impact.ask ? 'blue' : 'gray' }, '转为审批 ' + impact.ask),
+          h(Badge, { tone: impact.deny ? 'red' : 'gray' }, '转为拒绝 ' + impact.deny),
+          h(Badge, { tone: 'gray' }, '不变 ' + impact.unchanged)
+        ) : h('p', { className: 'ta-detail-text' }, '没有足够的可回放记录，无法判断影响。'),
+        ...impact.examples.map((item, index) => h('div', { className: 'ta-usage-line', key: index },
+          h('code', null, '#' + item.seq + ' ' + item.tool),
+          h('span', null, labels[item.from] + ' → ' + labels[item.to])
+        )),
+        h('p', { className: 'ta-card-desc' }, '用最近 100 次可见调用的意图对比当前与目标策略。跳过信息不足、参数拦截和外部限制；不模拟实时账本或实际执行。')
       );
     }
 
@@ -1686,9 +1810,9 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'ta-column' },
             h(FocusCard, { session, sessions, onExplore: onOpenExplore, onSimulate: onOpenSimulate, now, sessionTitles }),
+            h(UsageBudgetCard, { usage: snapshot.usage, periodBudget: snapshot.periodBudget }),
             h(PolicyCard, { config: snapshot.config }),
-            h(SourceCard, { distribution: snapshot.stats.sourceDistribution, total: snapshot.stats.tools }),
-            h(UsageBudgetCard, { usage: snapshot.usage, periodBudget: snapshot.periodBudget })
+            h(SourceCard, { distribution: snapshot.stats.sourceDistribution, total: snapshot.stats.tools })
           )
         )
       );
@@ -1994,6 +2118,7 @@ window.__ModuleLoader__.load({
           ),
           session ? h('div', { className: 'ta-context-panel' },
             h(SessionFacts, { session, columns: true }),
+            h(TaskInsights, { session }),
             session.lastDeny ? h('div', { style: { marginTop: '13px' } }, h(DenyNote, { deny: session.lastDeny })) : null
           ) : h('div', { className: 'ta-empty', style: { marginTop: '14px' } },
             h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'layers', size: 20 })),
@@ -2520,6 +2645,21 @@ window.__ModuleLoader__.load({
       requested_capability: '申请的能力',
       proposal_id: '提案 ID',
       estimate_tokens: '预估消耗 tokens',
+      estimated_tokens: '工具估算 Token',
+      usage_tokens: '意图分类 Token',
+      call_id: '调用 ID',
+      deny_code: '拒绝代码',
+      visible_reason: '可见性判定',
+      visibility_rule: '可见性规则',
+      visible: '在工具范围内',
+      personal_match: '命中个人规则',
+      parameter_check: '参数检查',
+      reservation_status: '审批预留状态',
+      guard_warning: '执行守卫警告',
+      outcome: '调用结果',
+      source: '来源类型',
+      period_keys: '记账周期',
+      budget_limit: '当时的预算',
       actual_tokens: '实际消耗 tokens',
       event_detail: '事件阶段',
       engine: '识别引擎'
@@ -2541,6 +2681,11 @@ window.__ModuleLoader__.load({
         return values.length ? h(ChipList, { items: values, tone: 'gray', max: 14, tiny: true, labelFor: readable }) : h('span', { className: 'ta-quiet' }, '—');
       }
       if (typeof value === 'boolean') return value ? '是' : '否';
+      if (key === 'budget_limit' && value.current && value.limit) {
+        return '调用 ' + formatCount(value.current.calls) + ' / ' + formatCount(value.limit.calls) +
+          ' 次，Token ' + formatCount(value.current.tokens) + ' / ' + formatCount(value.limit.tokens);
+      }
+      if (key === 'period_keys') return [value.day, value.month].filter(Boolean).join(' · ');
       if (value && typeof value === 'object') {
         return h('code', { className: 'ta-kv-json' }, JSON.stringify(value));
       }
@@ -2576,6 +2721,128 @@ window.__ModuleLoader__.load({
       if (typeof value === 'string') return value;
       if (typeof value === 'number' || typeof value === 'boolean') return String(value);
       try { return JSON.stringify(value); } catch { return String(value); }
+    }
+
+    function DecisionChain({ entry }) {
+      if (entry.event !== 'tool_call') return null;
+      const steps = [];
+      const add = (label, value, stop = false) => steps.push(h('li', {
+        key: label, className: stop ? 'ta-apply-warn' : '', 'data-stop': stop || undefined
+      }, h('span', null, label), h('span', null, value)));
+      if (entry.intent_tags?.length) add('任务意图', entry.intent_tags.map(intentLabel).join('、') + (entry.personal_match ? ' · 个人规则' : ''));
+      if (typeof entry.visible === 'boolean') {
+        add('工具范围', (entry.visible ? '可用' : '不在允许范围') + (entry.visibility_rule ? ' · ' + ruleLabel(entry.visibility_rule) : ''), !entry.visible);
+      }
+      const param = { passed: '通过', disabled: '未启用', deny: '未通过' }[entry.parameter_check];
+      if (entry.param_guard) add('参数检查', '未通过 · ' + entry.param_guard.rule, true);
+      else if (param) add('参数检查', param);
+      if (entry.backend) add('增强后端', entry.backend);
+      if (entry.budget_limit) {
+        const scopes = { daily: '今日', monthly: '本月', session: '会话树', task_lease: '本轮任务' };
+        add('预算限制', (scopes[entry.budget_limit.scope] || entry.budget_limit.scope || '额度') + ' · 已触及限制', true);
+      }
+      if (entry.decision === 'deny') {
+        add('门禁决定', '拒绝 · ' + (entry.deny_reason || entry.reason || '无详细记录'), true);
+      } else {
+        add('门禁决定', decisionMeta(entry.decision).label + (entry.estimated_tokens != null
+          ? ' · 估算 ' + formatCount(entry.estimated_tokens) + ' Token' : ''));
+        if (entry.reservation_status) add('审批预留', entry.reservation_status === 'released' ? '已退还' : '已结算');
+        if (entry.guard_warning) add('执行守卫', '有警告');
+        const results = { failed: '执行失败', success: '执行成功', blocked: '执行守卫拦截', cancelled: '审批未通过或不可用' };
+        add('调用结果', results[entry.outcome] || '暂无结果记录', ['failed', 'blocked'].includes(entry.outcome));
+      }
+      return h('section', { className: 'ta-detail-block' }, h('small', null, '工具决策链'), h('ol', { className: 'ta-chain' }, ...steps));
+    }
+
+    const FEEDBACK_KEY = 'dsh-tools-access.intent-feedback.v1';
+    function readFeedback() {
+      try {
+        const rows = JSON.parse(window.localStorage.getItem(FEEDBACK_KEY) || '[]');
+        if (!Array.isArray(rows)) return [];
+        return rows.slice(-100).filter((row) => Number.isInteger(row?.seq) && typeof row.ts === 'string'
+          && typeof row.phrase === 'string' && row.phrase.length <= 24 && Object.hasOwn(INTENT_LABELS, row.tag));
+      } catch { return []; }
+    }
+
+    function IntentFeedback({ entry }) {
+      const [rows, setRows] = useState(readFeedback);
+      const sameRecord = (item) => item.seq === entry.seq && item.ts === entry.ts;
+      const saved = rows.find(sameRecord);
+      const [tag, setTag] = useState(saved?.tag || '');
+      const [phrase, setPhrase] = useState(saved?.phrase || '');
+      const [plan, setPlan] = useState(null);
+      const [note, setNote] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [confirmClear, setConfirmClear] = useState(false);
+      const term = phrase.trim();
+      const canSave = tag && (!term || String(entry.user_input_summary).toLowerCase().includes(term.toLowerCase()));
+      function persist(next, message) {
+        try {
+          if (next.length) window.localStorage.setItem(FEEDBACK_KEY, JSON.stringify(next));
+          else window.localStorage.removeItem(FEEDBACK_KEY);
+          setRows(next);
+          setPlan(null);
+          setNote(message);
+          setConfirmClear(false);
+          return true;
+        } catch {
+          setNote('浏览器存储不可用，未更改反馈。');
+          return false;
+        }
+      }
+      async function save() {
+        if (!canSave || busy) return;
+        const next = [...readFeedback().filter((row) => !sameRecord(row)),
+          { seq: entry.seq, ts: entry.ts, tag, phrase: term }].slice(-100);
+        if (!persist(next, '反馈已保存在本机，未更改策略。') || !term) return;
+        const feedback = next.filter((row) => row.phrase.toLowerCase() === term.toLowerCase())
+          .map(({ seq, ts, tag }) => ({ seq, ts, tag }));
+        setBusy(true);
+        try {
+          setPlan(await apiRequest('/intent-plan', { method: 'POST', body: JSON.stringify({ phrase: term, feedback }) }));
+        } catch { setNote('反馈已保存，预演失败。请稍后重试。'); }
+        finally { setBusy(false); }
+      }
+      const evidence = plan?.evidence;
+      return h('details', { className: 'ta-detail-block ta-feedback' },
+        h('summary', null, saved ? '已反馈：' + intentLabel(saved.tag) : '意图识别有误？纠正此记录'),
+        h('div', { className: 'ta-feedback-body' },
+          h('p', { className: 'ta-card-desc' }, '原判断：' + entry.intent_tags.map(intentLabel).join('、') + '。本浏览器只保留最近 100 条的序号、时间、标签和自填短语。'),
+          h('select', { className: 'ta-select', value: tag, disabled: busy, 'aria-label': '正确的任务意图',
+            onChange: (e) => { setTag(e.target.value); setPlan(null); setNote(''); } },
+            h('option', { value: '' }, '选择正确的任务意图'),
+            ...Object.entries(INTENT_LABELS).filter(([value]) => !entry.intent_tags.includes(value))
+              .map(([value, label]) => h('option', { key: value, value }, label))),
+          h('input', { className: 'ta-select', value: phrase, maxLength: 24, disabled: busy,
+            placeholder: '可选：摘要里的非敏感短语', 'aria-label': '个人规则短语',
+            onChange: (e) => { setPhrase(e.target.value); setPlan(null); setNote(''); } }),
+          h('p', { className: 'ta-card-desc' }, term && tag && !canSave ? '请使用这条记录的用户摘要中出现过的短语。'
+            : '填写短语后会向本地插件请求预演。同一短语至少两轮一致反馈才会建议规则，不能自动生效。'),
+          h('div', { className: 'ta-chips' },
+            h('button', { type: 'button', className: 'ta-btn ta-btn-primary', disabled: !canSave || busy, onClick: save },
+              busy ? '正在预演…' : term ? '保存并预演' : '保存反馈'),
+            saved ? h('button', { type: 'button', className: 'ta-btn', disabled: busy, onClick: () => {
+              if (persist(readFeedback().filter((row) => !sameRecord(row)), '已撤销这条反馈。')) { setTag(''); setPhrase(''); }
+            } }, '撤销反馈') : null,
+            rows.length ? h('button', { type: 'button', className: 'ta-btn', disabled: busy, onClick: () => {
+              if (!confirmClear) return setConfirmClear(true);
+              if (persist([], '已清空本机反馈，已应用的配置不会改变。')) { setTag(''); setPhrase(''); }
+            } }, confirmClear ? '确认清空全部反馈' : '清空本机反馈 (' + rows.length + ')') : null,
+            confirmClear ? h('button', { type: 'button', className: 'ta-btn', onClick: () => setConfirmClear(false) }, '取消') : null),
+          h('div', { className: 'ta-card-desc', role: 'status' }, [note, plan?.reason].filter(Boolean).join(' ')),
+          evidence ? h(Fragment, null,
+            h('strong', null, evidence.turns + ' 轮一致 · “' + term + '” → ' + intentLabel(evidence.tag)),
+            h('p', { className: 'ta-detail-text' }, '摘要预演：' + (evidence.changed.map((line) => line.replace(/\b(allow|deny|ask)\b/g,
+              (action) => decisionMeta(action).label)).join('；') || '未发现工具决策变化。')),
+            h('p', { className: 'ta-apply-warn' }, plan.warnings.join(' ')),
+            h('details', null, h('summary', null, '检查完整配置覆盖块'), h('pre', { className: 'ta-codebox' }, plan.applyYaml)),
+            h('button', { type: 'button', className: 'ta-btn', onClick: async () => {
+              try { await copyTextToClipboard(plan.applyYaml); setNote('已复制。请备份原配置，粘贴覆盖块并重载 DSH。'); }
+              catch { setNote('复制失败，请展开覆盖块手动复制。'); }
+            } }, '确认并复制配置')
+          ) : null
+        )
+      );
     }
 
     function AuditView({ audit, remediation, loading, onRefresh, focusAuditKey, onFocusHandled, now, sessionTitles }) {
@@ -2629,7 +2896,8 @@ window.__ModuleLoader__.load({
       const uniqueFiltered = useMemo(() => {
         const map = new Map();
         for (const entry of filtered) {
-          const key = [entry.event || '', entry.tool || '', entry.decision || '', auditSummary(entry)].join('\0');
+          const key = ['intent', 'tool_call'].includes(entry.event) ? auditKey(entry)
+            : [entry.event || '', entry.tool || '', entry.decision || '', auditSummary(entry)].join('\0');
           if (!map.has(key)) map.set(key, { entry, count: 1, keys: [auditKey(entry)] });
           else {
             const item = map.get(key);
@@ -2863,14 +3131,21 @@ window.__ModuleLoader__.load({
                     h('p', null, selectedOwner.sourceDescription)
                   )
                 ) : null,
+                h(DecisionChain, { entry: selectedEntry }),
                 ...reasonBlocks,
+                ['intent', 'tool_call'].includes(selectedEntry.event) && selectedEntry.user_input_summary
+                  && selectedEntry.intent_tags?.length && Number.isInteger(selectedEntry.seq) && selectedEntry.ts
+                  ? h(IntentFeedback, { key: auditKey(selectedEntry) + selectedEntry.ts, entry: selectedEntry }) : null,
                 selectedFix
                   ? h('div', { className: 'ta-detail-block' },
-                      h('small', null, '误拒纠偏建议 · 生成配置 diff，由你决定是否应用'),
+                      h('small', null, selectedFix.patch ? '拒绝诊断与调整建议' : '拒绝诊断'),
                       h('p', { className: 'ta-detail-text' }, selectedFix.title || '可尝试的修复'),
                       selectedFix.explanation ? h('p', { className: 'ta-detail-text' }, selectedFix.explanation) : null,
                       selectedFix.verification && selectedFix.verification.summary
-                        ? h('p', { className: 'ta-detail-text' }, selectedFix.verification.summary)
+                        ? h('p', { className: 'ta-detail-text ' + (selectedFix.verification.improved ? 'ta-detail-muted' : 'ta-apply-warn') }, selectedFix.verification.summary)
+                        : null,
+                      selectedEntry.budget_limit?.resetAt && ['daily', 'monthly'].includes(selectedEntry.budget_limit.scope)
+                        ? h('p', { className: 'ta-card-desc' }, '该周期重置时间：' + formatDateTime(selectedEntry.budget_limit.resetAt))
                         : null,
                       selectedFix.patch
                         ? h('div', { className: 'ta-apply' },
@@ -2880,7 +3155,7 @@ window.__ModuleLoader__.load({
                                 className: 'ta-btn ta-btn-primary',
                                 disabled: applyLoading || selectedSeq == null,
                                 onClick: requestApplyPlan
-                              }, applyLoading ? '正在生成配置 diff…' : (activePlan ? '重新生成配置 diff' : '生成配置 diff'))
+                              }, applyLoading ? '正在回放…' : (activePlan ? '重新生成配置 diff' : '生成配置 diff 并回放'))
                             ),
                             applyError ? h('p', { className: 'ta-detail-text ta-apply-warn' }, applyError) : null,
                             activePlan && activePlan.available === false
@@ -2888,6 +3163,7 @@ window.__ModuleLoader__.load({
                               : null,
                             activePlan && activePlan.available !== false
                               ? h(Fragment, null,
+                                  h(PolicyImpact, { impact: activePlan.impact }),
                                   activePlan.warnings && activePlan.warnings.length
                                     ? h('ul', { className: 'ta-apply-notes' }, ...activePlan.warnings.map((item, index) => h('li', { key: 'warn:' + index }, item)))
                                     : null,
@@ -2926,9 +3202,6 @@ window.__ModuleLoader__.load({
                                 )
                               : null
                           )
-                        : null,
-                      !selectedFix.patch
-                        ? h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '这类拒绝来自参数校验，请检查或改写要传入的参数；本看板不会修改任何策略。')
                         : null
                     )
                   : null,
@@ -2957,11 +3230,160 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function WeekTrend({ days = [] }) {
+      const [metric, setMetric] = useState('chargedTokens');
+      const [selected, setSelected] = useState('');
+      const fields = { chargedTokens: '工具估算', actualTokens: '模型实报', calls: '调用尝试' };
+      const unit = metric === 'calls' ? ' 次' : ' Token';
+      const peak = Math.max(1, ...days.map((day) => day[metric] ?? 0));
+      const focus = days.find((day) => day.day === selected) ?? days[days.length - 1];
+      const valueText = (day) => day[metric] == null ? '无记录' : formatCount(day[metric]) + unit;
+      return h('section', { className: 'ta-card' },
+        h('div', { className: 'ta-card-head' },
+          h('h2', { className: 'ta-card-title' }, '近七天用量'),
+          h('span', { className: 'ta-quiet' }, '按本地日期')
+        ),
+        h('div', { className: 'ta-filters', role: 'group', 'aria-label': '选择用量指标' },
+          ...Object.entries(fields).map(([key, label]) => h('button', {
+            key, type: 'button', className: 'ta-filter', 'aria-pressed': metric === key, onClick: () => setMetric(key)
+          }, label))
+        ),
+        focus && days.some((day) => day[metric] != null)
+          ? h(Fragment, null,
+              h('div', { className: 'ta-week', role: 'group', 'aria-label': fields[metric] + '趋势' },
+                ...days.map((day) => h('button', {
+                  key: day.day, type: 'button', className: 'ta-day', 'aria-pressed': day === focus,
+                  'aria-label': day.day + ' ' + valueText(day), title: valueText(day), onClick: () => setSelected(day.day)
+                },
+                  h('span', null, day[metric] == null ? '—' : compactNumber(day[metric])),
+                  h('span', { className: 'ta-day-track' }, h('i', { style: { height: day[metric] ? Math.max(2, day[metric] / peak * 100) + '%' : 0 } })),
+                  h('span', null, day.day.slice(5).replace('-', '/'))
+                ))
+              ),
+              h('div', { className: 'ta-usage-line', 'aria-live': 'polite' }, h('strong', null, focus.day), h('span', null, valueText(focus)))
+            )
+          : h('p', { className: 'ta-detail-text' }, '最近七天没有此项记录。'),
+        h('p', { className: 'ta-card-desc' }, metric === 'actualTokens'
+          ? '取账本最近 500 条样本中的可见轮次，可能只覆盖部分日期。'
+          : metric === 'calls' ? '统计保留的可见调用尝试，包含拒绝和待审批。' : '仅统计可见记录中直接放行和已结算审批的估算用量，不代表账单金额。')
+      );
+    }
+
+    function elapsed(ms) {
+      const seconds = Math.floor(ms / 1000);
+      if (seconds < 1) return '不足 1 秒';
+      if (seconds < 60) return seconds + ' 秒';
+      return Math.floor(seconds / 60) + ' 分 ' + seconds % 60 + ' 秒';
+    }
+
+    function MonitorView({ autoRefresh, refreshTick, sessionTitles, week }) {
+      const [data, setData] = useState(null);
+      const [error, setError] = useState('');
+      const lastRefresh = useRef(null);
+      useEffect(() => {
+        if (!autoRefresh && lastRefresh.current === refreshTick) return undefined;
+        const controller = new AbortController();
+        let busy = false;
+        async function update() {
+          if (busy || document.visibilityState === 'hidden') return;
+          busy = true;
+          try {
+            const result = await apiRequest('/monitor', { signal: controller.signal });
+            if (!controller.signal.aborted) {
+              lastRefresh.current = refreshTick;
+              setData(result);
+              setError('');
+            }
+          } catch (err) {
+            if (!controller.signal.aborted) setError(err.message || '运行状态暂不可用');
+          } finally {
+            busy = false;
+          }
+        }
+        update();
+        const timer = autoRefresh ? window.setInterval(update, 3000) : null;
+        if (autoRefresh) document.addEventListener('visibilitychange', update);
+        return () => {
+          controller.abort();
+          window.clearInterval(timer);
+          document.removeEventListener('visibilitychange', update);
+        };
+      }, [autoRefresh, refreshTick]);
+
+      const statuses = {
+        running: ['执行中', 'teal'], approval: ['待审批', 'amber'], denied: ['已拦截', 'amber'],
+        success: ['已完成', 'green'], failed: ['执行失败', 'red'], cancelled: ['审批未通过', 'gray']
+      };
+      const row = (item, index) => {
+        const [label, tone] = statuses[item.status];
+        const live = item.elapsedMs != null;
+        return h('div', { className: 'ta-monitor-row', key: index },
+          h('div', { className: 'ta-monitor-info' },
+            h('code', null, item.tool),
+            h('small', null, sessionTitleOf(item.sessionId, sessionTitles), item.turn != null ? ' · 第 ' + item.turn + ' 轮' : '')
+          ),
+          h(Badge, { tone }, label),
+          h('time', { title: formatDateTime(live ? item.startedAt : item.at) },
+            live ? elapsed(item.elapsedMs) : formatDateTime(item.at).slice(-8))
+        );
+      };
+      const hint = (item) => ({
+        failed: '连续失败 ' + item.count + ' 次，检查工具返回和依赖。',
+        denied: '连续被拦截 ' + item.count + ' 次，请在调用记录中查看拒绝原因。',
+        renewals: '本轮已续期 ' + item.count + ' 次，建议检查任务进度和剩余额度。',
+        waiting: '等待审批超过 2 分钟，请确认宿主审批窗口。',
+        slow: '超过 2 分钟未收到结果，请确认任务是否仍在运行。'
+      })[item.type];
+      return h('div', { className: 'ta-monitor-grid ta-anim' },
+        h('div', { className: 'ta-column' },
+          h('section', { className: 'ta-card' },
+            h('div', { className: 'ta-card-head' },
+              h('div', null,
+                h('h2', { className: 'ta-card-title' }, '当前工具调用'),
+                h('p', { className: 'ta-card-desc' }, data ? (autoRefresh ? '每 3 秒同步' : '已暂停') + ' · ' + formatDateTime(data.generatedAt).slice(-8) : '读取运行状态')
+              ),
+              data ? h('div', { className: 'ta-chips' },
+                h(Badge, { tone: 'teal' }, '执行中 ' + data.running), h(Badge, { tone: data.approval ? 'amber' : 'gray' }, '待审批 ' + data.approval)
+              ) : null
+            ),
+            error ? h('p', { role: 'alert', className: 'ta-detail-text ta-apply-warn' }, error, data ? '，当前为上次同步结果。' : '') : null,
+            data ? (data.tasks.length ? data.tasks.map(row) : h('p', { className: 'ta-detail-text ta-detail-muted' }, '暂无正在执行或等待审批的工具。')) : null,
+            data?.tasks.length === 50 ? h('p', { className: 'ta-card-desc' }, '最多展示开始时间最早的 50 条。') : null
+          ),
+          data ? h('section', { className: 'ta-card' },
+            h('div', { className: 'ta-card-head' },
+              h('h2', { className: 'ta-card-title' }, '最近结束的调用'),
+              h('span', { className: 'ta-quiet' }, '近 5 分钟 · 最多 12 条')
+            ),
+            data.recent.length ? data.recent.map(row) : h('p', { className: 'ta-detail-text ta-detail-muted' }, '暂无近期结果。')
+          ) : null
+        ),
+        h('div', { className: 'ta-column' },
+          data ? h('section', { className: 'ta-card' },
+            h('div', { className: 'ta-card-head' },
+              h('h2', { className: 'ta-card-title' }, '异常提醒'),
+              h(Badge, { tone: data.alertCount ? 'amber' : 'green' }, data.alertCount + ' 项')
+            ),
+            data.alerts.length ? data.alerts.map((item, index) => h('div', { className: 'ta-monitor-alert', key: index },
+              h(Icon, { name: 'alertTriangle', size: 16 }),
+              h('div', { className: 'ta-monitor-info' },
+                h('strong', null, item.tool || '预算续期'), ' · ', hint(item),
+                h('small', null, sessionTitleOf(item.sessionId, sessionTitles))
+              )
+            )) : h('p', { className: 'ta-detail-text ta-detail-muted' }, '未发现连续失败、反复拦截或长时间等待。'),
+            h('p', { className: 'ta-card-desc' }, '按当前进程内的可见会话判断，仅提示，不中断任务。')
+          ) : null,
+          h(WeekTrend, { days: week })
+        )
+      );
+    }
+
     function VersionsView({ now }) {
       const [listing, setListing] = useState(null);
       const [loading, setLoading] = useState(true);
       const [error, setError] = useState('');
       const [selectedId, setSelectedId] = useState('');
+      const [templateId, setTemplateId] = useState('');
       const [plan, setPlan] = useState(null);
       const [planLoading, setPlanLoading] = useState(false);
       const [planError, setPlanError] = useState('');
@@ -2970,6 +3392,9 @@ window.__ModuleLoader__.load({
       const load = useCallback(async () => {
         setLoading(true);
         setError('');
+        setPlan(null);
+        setPlanError('');
+        setCopied(false);
         try {
           const data = await apiRequest('/policy-versions');
           setListing(data && typeof data === 'object' ? data : { available: false, versions: [] });
@@ -2983,7 +3408,9 @@ window.__ModuleLoader__.load({
       useEffect(() => { load(); }, [load]);
 
       const versions = listing && Array.isArray(listing.versions) ? listing.versions : [];
-      const selected = versions.find((item) => item.id === selectedId)
+      const templates = listing?.templates ?? [];
+      const template = templates.find((item) => item.id === templateId);
+      const selected = template || versions.find((item) => item.id === selectedId)
         || versions.find((item) => item.isCurrent)
         || versions[0]
         || null;
@@ -3003,18 +3430,16 @@ window.__ModuleLoader__.load({
         setPlanError('');
         setCopied(false);
         try {
-          const data = await apiRequest('/policy-versions/rollback-plan', {
-            method: 'POST',
-            body: JSON.stringify({ id: selectedVersionId })
-          });
+          const request = { method: 'POST', body: JSON.stringify({ id: selectedVersionId }) };
+          const data = template ? await apiRequest('/template-plan', request) : await apiRequest('/policy-versions/rollback-plan', request);
           setPlan(data && typeof data === 'object' ? data : null);
         } catch (err) {
           setPlan(null);
-          setPlanError(err && err.message ? err.message : '生成回滚方案失败');
+          setPlanError(err && err.message ? err.message : '生成配置方案失败');
         } finally {
           setPlanLoading(false);
         }
-      }, [selectedVersionId, planLoading]);
+      }, [selectedVersionId, planLoading, template]);
 
       const copyRollbackYaml = useCallback(async () => {
         const text = displayedPlan && displayedPlan.available !== false && displayedPlan.applyYaml ? displayedPlan.applyYaml : '';
@@ -3041,24 +3466,34 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'ta-versions' },
         h('section', { className: 'ta-card' },
+          templates.length ? h('div', { className: 'ta-filters', role: 'group', 'aria-label': '策略管理' },
+            h('button', { type: 'button', className: 'ta-filter', 'aria-pressed': !template, onClick: () => setTemplateId('') }, '版本历史'),
+            h('button', { type: 'button', className: 'ta-filter', 'aria-pressed': Boolean(template), onClick: () => setTemplateId(templateId || templates[0].id) }, '策略模板')
+          ) : null,
           h('div', { className: 'ta-card-head' },
             h('div', null,
-              h('p', { className: 'ta-overline' }, 'Policy history'),
-              h('h2', { className: 'ta-card-title' }, '策略版本历史'),
-              h('p', { className: 'ta-card-desc' }, '每次插件启动或重载都会登记当前生效配置的完整快照：相同配置只刷新“最近生效”，配置变化才产生新版本（最多保留 ' + ((listing && listing.maxVersions) || 30) + ' 个）。')
+              h('h2', { className: 'ta-card-title' }, template ? '选择预算模板' : '策略版本历史'),
+              h('p', { className: 'ta-card-desc' }, template
+                ? '在当前配置上预览单个模板。场景模板只设置每轮初始额度，节省用量模板关闭全局自动续期。'
+                : '每次插件启动或重载时登记配置。相同配置只刷新最近生效时间，最多保留 ' + ((listing && listing.maxVersions) || 30) + ' 个版本。')
             ),
-            h('button', {
+            !template ? h('button', {
               type: 'button',
               className: 'ta-btn',
               onClick: load,
-              disabled: loading
-            }, h(Icon, { name: 'refresh', size: 14, className: loading ? 'ta-spin' : '' }), loading ? '读取中…' : '刷新版本')
+              disabled: loading || planLoading
+            }, h(Icon, { name: 'refresh', size: 14, className: loading ? 'ta-spin' : '' }), loading ? '读取中…' : '刷新版本') : null
           ),
           error ? h('p', { className: 'ta-detail-text ta-apply-warn', role: 'alert' }, error) : null,
+          listing?.writeFailed ? h('p', { className: 'ta-detail-text ta-apply-warn', role: 'alert' },
+            '策略历史写入失败，最新变更只保存在内存中。重启前请检查存储目录权限和可用空间。') : null,
           listing && listing.available === false
             ? h('p', { className: 'ta-detail-text ta-apply-warn' }, listing.reason || '策略版本历史暂不可用。')
             : null,
-          loading && !versions.length
+          template ? h('div', { className: 'ta-templates' }, ...templates.map((item) => h('button', {
+            key: item.id, className: 'ta-template', type: 'button', 'aria-pressed': template === item, onClick: () => setTemplateId(item.id)
+          }, h('strong', null, item.name), h('small', null, item.maxCalls ? item.maxCalls + ' 次 · ' + formatCount(item.maxTokens) + ' Token' : '关闭自动续期'))))
+          : loading && !versions.length
             ? h('div', { className: 'ta-loading' }, h('span', { className: 'ta-spinner' }), h('span', null, '正在读取策略版本…'))
             : !versions.length
               ? h('div', { className: 'ta-empty ta-empty-compact' },
@@ -3085,27 +3520,27 @@ window.__ModuleLoader__.load({
                   ))
                 )
         ),
-        versions.length
+        selected
           ? h('section', { className: 'ta-card', style: { marginTop: '12px' } },
-              selected
-                ? h(Fragment, null,
                     h('div', { className: 'ta-card-head' },
                       h('div', null,
-                        h('p', { className: 'ta-overline' }, 'Version detail'),
-                        h('h2', { className: 'ta-card-title' }, selected.id + (selected.isCurrent ? ' · 当前生效配置' : ' · 历史版本')),
-                        h('p', { className: 'ta-card-desc' }, '创建于 ' + formatDateTime(selected.createdAt) + ' · 最近生效 ' + formatDateTime(selected.lastSeenAt) + ' · 指纹 ' + selected.shortHash)
+                        h('h2', { className: 'ta-card-title' }, template ? template.name + ' · 模板预览' : selected.id + (selected.isCurrent ? ' · 当前生效配置' : ' · 历史版本')),
+                        h('p', { className: 'ta-card-desc' }, template
+                          ? (template.maxCalls ? '目标场景：' + template.id : '影响所有场景的预算续期')
+                          : '创建于 ' + formatDateTime(selected.createdAt) + ' · 最近生效 ' + formatDateTime(selected.lastSeenAt) + ' · 指纹 ' + selected.shortHash)
                       ),
                       h('button', {
                         type: 'button',
                         className: 'ta-btn ta-btn-primary',
-                        disabled: planLoading || !selected.id,
+                        disabled: loading || planLoading || !selected.id,
                         onClick: requestRollbackPlan
-                      }, planLoading ? '正在生成回滚方案…' : (displayedPlan ? '重新生成回滚覆盖块' : '生成回滚覆盖块'))
+                      }, planLoading ? '正在回放…' : template ? '预览模板并回放' : (displayedPlan ? '重新生成回滚覆盖块' : '生成回滚覆盖块并回放'))
                     ),
                     selected.changeCount > 0 && Array.isArray(selected.changes) && selected.changes.length
                       ? renderChanges(selected.changes, '这个版本相对上一版本改了什么')
                       : null,
-                    selected.isCurrent
+                    template ? h('p', { className: 'ta-detail-text ta-quiet' }, '预览不会应用配置。请确认变更范围后再复制覆盖块。')
+                    : selected.isCurrent
                       ? h('p', { className: 'ta-detail-text ta-quiet', style: { marginTop: '8px' } }, '它描述的就是当前生效配置；在这里生成覆盖块会提示「无需回滚」。')
                       : h('p', { className: 'ta-detail-text ta-quiet', style: { marginTop: '8px' } }, '回滚不会自动改配置：只会生成下方可直接粘贴的完整覆盖块，由你粘贴到 profile 的 cordis.patch.yml 并重载 DSH。'),
                     planError ? h('p', { className: 'ta-detail-text ta-apply-warn', role: 'alert' }, planError) : null,
@@ -3114,22 +3549,23 @@ window.__ModuleLoader__.load({
                       : null,
                     displayedPlan && displayedPlan.available !== false
                       ? h('div', { className: 'ta-apply' },
+                          h(PolicyImpact, { impact: displayedPlan.impact }),
                           displayedPlan.warnings && displayedPlan.warnings.length
                             ? h('ul', { className: 'ta-apply-notes' }, ...displayedPlan.warnings.map((item, index) => h('li', { key: 'warn:' + index }, item)))
                             : null,
                           displayedPlan.changes && displayedPlan.changes.length
-                            ? renderChanges(displayedPlan.changes, '回滚会改哪些字段 · 从当前生效配置改到 ' + selected.id)
+                            ? renderChanges(displayedPlan.changes, template ? '模板会改哪些字段' : '回滚会改哪些字段 · 从当前生效配置改到 ' + selected.id)
                             : null,
                           displayedPlan.diff
                             ? h('div', { className: 'ta-apply-block' },
-                                h('small', null, '配置 diff · 减号是当前配置，加号是回滚后的目标配置'),
+                                h('small', null, '配置 diff · 减号是当前配置，加号是目标配置'),
                                 h('pre', { className: 'ta-codebox ta-apply-diff' }, displayedPlan.diff)
                               )
                             : null,
                           displayedPlan.applyYaml
                             ? h('div', { className: 'ta-apply-block' },
                                 h('div', { className: 'ta-apply-bar' },
-                                  h('small', { style: { margin: 0 } }, '回滚到 ' + selected.id + ' 的完整配置覆盖块'),
+                                  h('small', { style: { margin: 0 } }, (template ? template.name : '回滚到 ' + selected.id) + ' 的完整配置覆盖块'),
                                   h('button', { type: 'button', className: 'ta-btn', onClick: copyRollbackYaml }, copied ? '已复制' : '复制覆盖块')
                                 ),
                                 h('pre', { className: 'ta-codebox ta-apply-yaml' }, displayedPlan.applyYaml),
@@ -3138,8 +3574,6 @@ window.__ModuleLoader__.load({
                             : null
                         )
                       : null
-                  )
-                : null
             )
           : null
       );
@@ -3193,6 +3627,7 @@ window.__ModuleLoader__.load({
 
     const CONSOLE_TABS = [
       { id: 'overview', label: '总览', icon: 'shield' },
+      { id: 'monitor', label: '运行监控', icon: 'activity' },
       { id: 'tools', label: '工具清单', icon: 'grid' },
       { id: 'simulate', label: '调用预演', icon: 'play' },
       { id: 'audit', label: '调用记录', icon: 'fileText' },
@@ -3208,6 +3643,7 @@ window.__ModuleLoader__.load({
       const [tab, setTab] = useState('overview');
       const [selectedSessionId, setSelectedSessionId] = useState('');
       const [autoRefresh, setAutoRefresh] = useState(true);
+      const [refreshTick, setRefreshTick] = useState(0);
       const [now, setNow] = useState(() => Date.now());
       const [updatedAt, setUpdatedAt] = useState(null);
       const [focusAuditKey, setFocusAuditKey] = useState(null);
@@ -3289,6 +3725,7 @@ window.__ModuleLoader__.load({
       const handleOpenSimulate = useCallback(() => setTab('simulate'), []);
 
       const handleRefresh = useCallback(() => {
+        setRefreshTick((tick) => tick + 1);
         load({ silent: true });
       }, [load]);
 
@@ -3366,11 +3803,11 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'ta-btn ta-auto',
                   'aria-pressed': autoRefresh ? 'true' : 'false',
-                  title: autoRefresh ? '每 20 秒自动同步快照；点击暂停' : '自动同步已暂停；点击恢复',
+                  title: autoRefresh ? '每 20 秒同步看板，监控页每 3 秒更新运行状态；点击暂停' : '自动同步已暂停；点击恢复',
                   onClick: () => setAutoRefresh((value) => !value)
                 },
                   h('span', { className: 'ta-auto-dot', 'aria-hidden': true }),
-                  autoRefresh ? '自动同步 · 20s' : '已暂停同步'
+                  autoRefresh ? (tab === 'monitor' ? '监控同步 · 3s' : '自动同步 · 20s') : '已暂停同步'
                 ),
                 h('button', {
                   type: 'button',
@@ -3445,6 +3882,8 @@ window.__ModuleLoader__.load({
                   now,
                   sessionTitles: titles
                 })
+              : tab === 'monitor'
+                ? h(MonitorView, { autoRefresh, refreshTick, sessionTitles: titles, week: snapshot.usage?.week })
               : tab === 'tools'
                 ? h(ExploreView, {
                     key: 'tools',

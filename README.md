@@ -8,6 +8,16 @@ DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆
 
 兼容性：要求 DSH `^0.4.0-rc.1`（见 `engines.dsh`；覆盖 0.4.0-rc.1 及后续 0.4.x）。
 
+## 1.0.0 正式版
+
+这是 1.0.0 正式版本。现有配置可继续使用，默认不启用个人规则。
+
+- **总览 → 当前会话**：展开任务健康度查看具体扣分；预算预测给出按近期工具成本还能调用多少次，以及最先遇到的额度限制。
+- **调用记录 → 工具调用**：按实际审计证据查看意图、可见性、参数检查、审批与结果。允许调用不等于执行成功。
+- **调用记录 → 纠正此记录**：选择正确意图，可选填摘要中的非敏感短语。至少两轮一致反馈后才会建议个人规则。先检查工具权限变化，再手动复制配置并重载。浏览器只保存最近 100 条反馈，插件不自动写入策略。
+
+升级前备份原配置。回退时恢复原配置和先前安装的版本再重载；清空浏览器反馈不会撤销已粘贴的规则。详见[操作说明](docs/operations.md)。
+
 ## English overview
 
 **dsh-tools-access** is a DeepSeek Harness plugin for intent-based tool access control. It exposes only the tools allowed for the current turn, blocks disallowed calls before execution, requires approval for high-risk tools, enforces per-turn call and token budgets, and records an audit trail without storing raw arguments. Built-in tools, context compaction and context memory tools are allowed by default; tools from other plugins are opened according to user intent and required capabilities.
@@ -30,14 +40,15 @@ DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆
 | 视图 | 能做什么 |
 |---|---|
 | **总览** | 用一句话看懂规则；查看工具总数、常用工具数、活跃会话、额度与最近调用。点选会话，右侧显示它在做什么、能用什么以及剩余额度 |
+| **运行监控** | 查看当前调用、等待审批、最近结束的调用和异常提醒。切换近七天的工具估算、模型实报与调用尝试趋势 |
 | **工具清单** | 按“谁提供、用来做什么、什么情况下能用”解释每个工具；可搜索名称/插件/用途，也可按使用情况（可直接用、需批准、未放行）与来源（DSH 内置、上下文压缩、上下文记忆、第三方插件、尚未登记）筛选 |
 | **调用预演** | 输入假想请求，查看 AI 可能在做什么任务、可用 / 需批准 / 未放行的工具各有多少，以及每个工具为什么得到这个结果；不会真的调用工具 |
 | **调用记录** | 查 AI 每次尝试调用工具的记录：来自哪个插件、实际怎么处理、用大白话写的“为什么会这样处理”，以及命中的规则和脱敏技术字段；对拒绝调用可生成配置 diff 与完整覆盖块 |
-| **策略版本** | 查看每次启动/重载登记的策略版本时间线与相对上一版的变更；选中历史版本可生成回滚 diff 与完整覆盖块（复制后自行粘贴并重载 DSH） |
+| **策略版本** | 查看版本历史、回滚方案，或切换至「策略模板」预览日常问答、编程开发、深度调研、多 Agent 协作、节省用量五种预算方案，再决定是否复制应用 |
 
 调用记录和工具清单中的归属来自工具登记表与已知插件映射：内置工具归 DSH 对应工具插件，上下文工具归 Billion Context，记忆工具归 Engram，其余已知插件归第三方扩展。DSH 的注册接口没有动态 owner 元数据，因此无法确认归属的工具会明确显示为“尚未登记”，不会猜测插件名。调用记录里的来源标签与插件 id 会随审计事件一起保存，之后查看仍能知道调用来自哪里。
 
-界面每 20 秒自动同步，也可手动刷新或暂停自动同步。它**不提供修改策略、批准调用或执行工具**的入口：策略仍在插件配置中管理，预演只调用纯函数 `dryRun`，不会消耗预算或写审计。看板可以生成纠偏/回滚的配置 diff 与完整覆盖块供你复制，但只走浏览器剪贴板，不会写入配置文件。
+界面每 20 秒同步快照，打开「运行监控」时每 3 秒单独更新运行状态。可手动刷新或暂停同步。看板**不提供直接修改策略、批准调用或执行工具**的入口。纠偏、回滚和模板预览只生成配置差异、历史回放和可复制的完整覆盖块，需自行粘贴并重载 DSH。
 
 接入与数据契约见 [docs/UI.md](docs/UI.md)。预览截图：[总览](docs/assets/overview.png) · [工具清单](docs/assets/tools.png) · [调用预演](docs/assets/simulate.png) · [调用记录](docs/assets/audit.png)。
 
@@ -89,7 +100,7 @@ DSH 市场里有 1000+ 个门禁/权限类插件，多数只做其中**一件**�
 **方式 3：npm**
 
 ```powershell
-pnpm add @kaijerome/dsh-tools-access@^0.6.0
+pnpm add @kaijerome/dsh-tools-access@latest
 ```
 
 然后重载 DSH。若仍在使用 DSH 0.3 等旧版本，才需要在 profile 的 `dsh.profile.bundles` 里加入该包名（0.4 起由依赖自动发现）。
@@ -149,7 +160,7 @@ pnpm add @kaijerome/dsh-tools-access@^0.6.0
 ## 测试
 
 ```powershell
-npm test          # 单测/集成：42 文件 / 355 项
+npm test          # 单测/集成：44 文件 / 383 项
 npm run test:e2e  # E2E 矩阵：221 项断言
 npm run test:mutate  # 变异测试：45 个变异体，验证断言非恒真
 ```
@@ -158,7 +169,7 @@ npm run test:mutate  # 变异测试：45 个变异体，验证断言非恒真
 
 ## 实机验证
 
-不需要跑 15 格。插件判定逻辑已被自动化覆盖，实机只需证明"宿主→插件"链路通：
+正式发布前请在独立测试 profile 验证宿主加载、工具审批、双轮纠正与重载、预算显示和配置回退。以下探针用于核对宿主到插件的调用链：
 
 ```powershell
 npm run live:baseline    # 发消息前记录基线
@@ -190,8 +201,10 @@ npm run live:verify      # 自动判定 3 条：restrict / intent-route / tool_c
 MIT
 ## 成本治理、纠偏建议与审计检索
 
-- **周期预算**：`dailyBudget` / `monthlyBudget` 按本地自然日 / 自然月累计调用次数与估算 token；未配置时不生效，插件重启后从审计里已放行的 `tool_call` 重建当前周期用量（审计不可用时降级为内存计数）。
-- **看板**：总览新增「用量与周期预算」卡片；调用记录详情对拒绝调用显示「误拒纠偏建议」（由 `lib/remediation.js` 生成，并用 `dryRun` 验证修改前后的决策）；调用记录右上角「导出 JSONL」可下载全部审计。
+- **周期预算**：`dailyBudget` / `monthlyBudget` 按本地自然日 / 自然月累计。重载后根据保留的直接放行、已结算审批与意图分类费用重建内存用量。审批取消仅退回原先占用的周期，SQLite 账本仍独立检查硬限。
+- **用量与周期预算**：总览分别显示次数和 Token 余量。工具排行按放行及已结算审批的估算用量排序，模型实报来自账本最近 500 条样本中的可见轮次，两者不能相加。调用记录右上角可导出可见审计记录。
+- **拒绝诊断**：单轮预算只建议调整超限维度。日、月、会话树硬限或租约到期时说明具体限制，不生成无效的单轮增额方案。
+- **历史调用回放**：生成纠偏或回滚方案时，用最近 100 次可见调用对比当前和候选策略，列出转为放行、审批、拒绝及未变的次数。缺少必要上下文的记录会注明跳过；回放不执行工具，不能代替实时账本、参数检查或实机测试。
 - **纠偏建议 → 配置 diff**：纠偏建议区点「生成配置 diff」后，展示改了哪些字段、unified diff，以及一段可直接粘贴的**完整** `cordis.patch.yml` 覆盖块（`- id: tools-access` + 完整 `config`），可一键复制；由 `lib/apply-plan.js` 生成，按审计序号经 `POST /api/tools-access/apply-plan` 获取。DSH 覆盖块的 `config` 是整体替换而非深合并，因此输出的是「当前配置 + 建议补丁」的完整结果，且保留用户原有字段；看板只做复制，不写配置、不写审计。
 - **策略版本与回滚**：插件每次启动/重载时把宿主传入的原始配置登记为一个策略版本（稳定序列化哈希去重：相同配置只刷新 `lastSeenAt`；配置变化才产生新版本，并记录相对上一版的 `changes`；最多保留 30 个版本）。历史存于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖（`:memory:` 仅内存）。看板新增「策略版本」页签：可查看版本时间线、选中历史版本生成「当前 → 目标」的 diff 与完整回滚覆盖块并复制。**回滚不会自动改配置**，仍需把覆盖块粘贴到 profile 的 `cordis.patch.yml` 并重载 DSH。
 - **全量审计接口**（只读、需已认证）：

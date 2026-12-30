@@ -41,6 +41,7 @@ import { openLedger, defaultLedgerPath } from './lib/ledger.js';
 import { calibrateTurnBudget, primaryTaskType, routeParts } from './lib/calibration.js';
 import {
   createPeriodBudgets,
+  rollPeriodBudgets,
   checkPeriodBudgets,
   consumePeriodBudgets,
   rollbackPeriodBudgets,
@@ -52,6 +53,7 @@ import { diagnoseCompatDetailed } from './lib/compat.js';
 import { normalizeConfig, validateConfig, effectiveForIntent } from './lib/config.js';
 import { dryRun, statusSnapshot, predictLlmFallback } from './lib/ops.js';
 import { createUiHandler, UI_ROUTE_PREFIX } from './lib/ui-routes.js';
+import { observeActivity } from './lib/activity.js';
 import { createPolicyHistory, defaultHistoryPath } from './lib/policy-history.js';
 import { discoverUnknownTools } from './lib/discovery.js';
 import { consultEnhancedBackend } from './lib/backends.js';
@@ -210,6 +212,7 @@ export function apply(ctx, rawConfig = {}) {
     if (!periodHydration) {
       periodHydration = (async () => {
         try {
+          if (config.audit !== false) await audit.open();
           await audit.flush();
           const entries = typeof audit.listEntries === 'function' ? audit.listEntries() : audit.recent;
           seedPeriodBudgets(periodBudgets, entries, config, Date.now());
@@ -217,6 +220,11 @@ export function apply(ctx, rawConfig = {}) {
       })();
     }
     return periodHydration;
+  }
+
+  function currentPeriodView() {
+    rollPeriodBudgets(periodBudgets, config);
+    return periodBudgetView(periodBudgets);
   }
 
   /** @type {Map<string, any>} 会话/Agent 状态 */
@@ -378,6 +386,8 @@ export function apply(ctx, rawConfig = {}) {
   }
 
   function auditEvent(state, event, extra = {}) {
+    // 运行监控只保留当前进程中的脱敏状态，与审计落盘开关无关。
+    observeActivity(state, event, extra);
     if (config.audit === false) return;
     const toolMeta = typeof extra.tool === 'string' ? registry.metadataFor(extra.tool) : null;
     const attribution = toolMeta?.registered
@@ -402,6 +412,13 @@ export function apply(ctx, rawConfig = {}) {
       exposed_tools: state ? [...state.offered].filter((n) => state.allowedTools.has(n)) : undefined,
       budget_remaining: state?.quota ? remaining(state.quota) : undefined,
       session_budget_remaining: state?.sessionQuota ? remaining(state.sessionQuota) : undefined,
+      ...(event === 'tool_call' && state ? {
+        visibility_rule: state.visibleReasons?.[extra.tool]?.rule,
+        visible: state.allowedTools.has(extra.tool),
+        parameter_check: !state.allowedTools.has(extra.tool) ? 'skipped'
+          : extra.param_guard ? 'deny' : config.parameterGuard.enabled ? 'passed' : 'disabled',
+        personal_match: state.intentParsed?.details?.some((item) => item.source === 'personal') ?? false,
+      } : {}),
       ...attribution,
       ...extra,
     };
@@ -709,7 +726,9 @@ export function apply(ctx, rawConfig = {}) {
       resetAt,
       estimated: Number(estimatedTokens) || 0,
       canRequestIncrease: true,
-      increaseHint: `提高 tools-access 配置中 ${configKey} 后重载；运行中可走审批/显式增额（见 docs/operations.md），不会由“继续”重置。`,
+      increaseHint: scope === 'task_lease'
+        ? '发送“继续”开启新一轮，或核对本轮预算和租约设置。会话树与日月硬限不会重置。'
+        : `核对 tools-access 配置中 ${configKey} 和已用额度；审批或发送“继续”不会重置此硬限。`,
       ...extra,
     };
   }
@@ -739,7 +758,7 @@ export function apply(ctx, rawConfig = {}) {
     }
     if (budgetDecision?.source === 'lease') {
       const resetAt = state?.leaseExpiresAt ? new Date(Number(state.leaseExpiresAt)).toISOString() : null;
-      return hardLimitFields(state, 'task_lease', state?.quota ?? {}, estimatedTokens, resetAt);
+      return hardLimitFields(state, 'task_lease', state?.quota ?? {}, estimatedTokens, resetAt, { source: 'lease' });
     }
     if (budgetDecision?.source === 'turn') {
       return hardLimitFields(state, 'task_lease', state?.quota ?? {}, estimatedTokens, null, {
@@ -891,7 +910,7 @@ export function apply(ctx, rawConfig = {}) {
    * 抽出的原因：该函数只依赖参数与 config，不碰会话状态，可独立测试。
    */
   function safeParseIntent(text) {
-    return safeParseIntentCore(text, config.intentVersion);
+    return safeParseIntentCore(text, config.intentVersion, config.personalRules);
   }
 
   function setLastDeny(state, payload) {
@@ -1078,6 +1097,8 @@ export function apply(ctx, rawConfig = {}) {
     const state = stateForAgent(agent);
     if (!state) return next();
     if (modelSelection && typeof modelSelection === 'object') state.modelSelection = { ...modelSelection };
+    // 在续期判断和意图分类扣费之前完成重建，避免第一轮重复计入分类费用。
+    if (periodBudgets) await ensurePeriodBudgetsReady();
 
     const previousTurn = state.turn;
     const isNewTurn = previousTurn === null || turn !== previousTurn;
@@ -1265,6 +1286,9 @@ export function apply(ctx, rawConfig = {}) {
       }
       if (result.error) {
         auditEvent(state, 'llm', { decision: 'error', reason: result.error, engine: 'llm_fallback' });
+      }
+      if (!llmBudgetDenied && result.usageTokens > 0 && !result.tags.some((tag) => !HIGH_RISK_TAGS.includes(tag))) {
+        auditEvent(state, 'llm', { decision: 'usage', engine: 'llm_fallback', usage_tokens: result.usageTokens });
       }
       if (!llmBudgetDenied && result.tags.length > 0) {
         // LLM 标签置信度为 medium：高风险能力要求 high，只接受非高风险标签（④）。
@@ -1495,6 +1519,7 @@ export function apply(ctx, rawConfig = {}) {
           deny_reason: reason,
           visible_reason: visibleReason,
           deny_code: denyCode,
+          ...(hardFields ? { budget_limit: hardFields } : {}),
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
@@ -1574,6 +1599,8 @@ export function apply(ctx, rawConfig = {}) {
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
+          rule: evaluation.rule,
+          deny_code: code,
           requires_approval: true,
           proposal,
         });
@@ -1776,10 +1803,10 @@ export function apply(ctx, rawConfig = {}) {
             state.sessionQuota.usedCalls += 1;
             state.sessionQuota.usedTokens += estimatedTokens;
           }
-          consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
+          const periodKeys = consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
           if (typeof exec.callId === 'string' && exec.callId) state.consumedCallIds.add(exec.callId);
           const reservation = typeof exec.callId === 'string' && exec.callId
-            ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota) }
+            ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota), turn: state.turn, periodKeys }
             : null;
           if (reservation) state.reservations.set(exec.callId, reservation);
           auditEvent(state, 'proposal', {
@@ -1797,6 +1824,7 @@ export function apply(ctx, rawConfig = {}) {
             tool: toolName,
             call_id: exec.callId,
             estimated_tokens: meta.estimatedTokens,
+            period_keys: periodKeys,
             proposal: budgetProposal,
             ...(reservation ? { reservation: { callId: exec.callId, pending: true } } : {}),
           });
@@ -1822,6 +1850,7 @@ export function apply(ctx, rawConfig = {}) {
           reason: budgetDecision.reason,
           deny_reason: budgetDecision.reason,
           deny_code: denyCode,
+          ...(hardFields ? { budget_limit: hardFields } : {}),
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
@@ -1836,7 +1865,7 @@ export function apply(ctx, rawConfig = {}) {
         }
       }
       // 本轮 / 会话额度均已通过：同时计入周期预算。
-      consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
+      const periodKeys = consumePeriodBudgets(periodBudgets, config, 1, estimatedTokens);
       // 记录已被 pre-execute 计入预算的调用；guard 在本次调用链路末尾执行同一 callId，需据此放行。
       if (typeof exec.callId === 'string' && exec.callId) {
         state.consumedCallIds.add(exec.callId);
@@ -1846,7 +1875,7 @@ export function apply(ctx, rawConfig = {}) {
       }
       if (approvalAsk) {
         const askReservation = typeof exec.callId === 'string' && exec.callId
-          ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota) }
+          ? { callId: exec.callId, calls: 1, tokens: estimatedTokens, session: Boolean(state.sessionQuota), turn: state.turn, periodKeys }
           : null;
         if (askReservation) state.reservations.set(exec.callId, askReservation);
         auditEvent(state, 'tool_call', {
@@ -1855,6 +1884,7 @@ export function apply(ctx, rawConfig = {}) {
           tool: toolName,
           call_id: exec.callId,
           estimated_tokens: meta.estimatedTokens,
+          period_keys: periodKeys,
           requires_approval: true,
           ...(approvalAsk.proposal ? { proposal: approvalAsk.proposal } : {}),
           ...(approvalAsk.backend ? { backend: approvalAsk.backend } : {}),
@@ -1869,6 +1899,7 @@ export function apply(ctx, rawConfig = {}) {
         tool: toolName,
         call_id: exec.callId,
         estimated_tokens: meta.estimatedTokens,
+        period_keys: periodKeys,
       });
     }
 
@@ -1946,6 +1977,8 @@ export function apply(ctx, rawConfig = {}) {
         });
         return { reason: '本轮工具预算已超限或不足，调用被拒绝。', info: { name: 'ToolAccessError', code: 'BUDGET_EXCEEDED' } };
       }
+      // 宿主批准后直接进入 guard，不会再次经过 pre-execute。
+      observeActivity(state, 'guard', { decision: 'allow', call_id: exec.callId });
       return undefined;
     }
   });
@@ -1964,13 +1997,15 @@ export function apply(ctx, rawConfig = {}) {
           || ['APPROVAL_REJECTED', 'APPROVAL_CANCELLED', 'APPROVAL_UNAVAILABLE'].includes(code)
         );
         if (approvalDenied) {
-          state.quota.usedCalls = Math.max(0, state.quota.usedCalls - reservation.calls);
-          state.quota.usedTokens = Math.max(0, state.quota.usedTokens - reservation.tokens);
+          if (reservation.turn === state.turn) {
+            state.quota.usedCalls = Math.max(0, state.quota.usedCalls - reservation.calls);
+            state.quota.usedTokens = Math.max(0, state.quota.usedTokens - reservation.tokens);
+          }
           if (reservation.session && state.sessionQuota) {
             state.sessionQuota.usedCalls = Math.max(0, state.sessionQuota.usedCalls - reservation.calls);
             state.sessionQuota.usedTokens = Math.max(0, state.sessionQuota.usedTokens - reservation.tokens);
           }
-          rollbackPeriodBudgets(periodBudgets, reservation.calls, reservation.tokens);
+          rollbackPeriodBudgets(periodBudgets, reservation.calls, reservation.tokens, reservation.periodKeys);
         }
         state.reservations.delete(exec.callId);
         auditEvent(state, 'reservation', {
@@ -2122,7 +2157,7 @@ export function apply(ctx, rawConfig = {}) {
             exposedTools: [...state.offered].filter((name) => state.allowedTools.has(name)),
             quota: state.quota,
             sessionQuota: state.sessionQuota,
-            periodBudget: periodBudgetView(periodBudgets),
+            periodBudget: currentPeriodView(),
             lastDeny: state.lastDeny,
             lastProposal: state.lastProposal,
             reservations: state.reservations ? [...state.reservations.values()] : [],
@@ -2187,7 +2222,11 @@ export function apply(ctx, rawConfig = {}) {
           }
           return complete ? [...ids] : null;
         },
-        periodBudget: () => periodBudgetView(periodBudgets),
+        periodBudget: async () => {
+          await ensurePeriodBudgetsReady();
+          return currentPeriodView();
+        },
+        usageSamples: () => ledger?.listUsageSamples(500) ?? null,
         version: PACKAGE_VERSION,
         logger,
       });

@@ -249,6 +249,20 @@ test('unified diff：多块变更带上下文，无差异返回空串', () => {
   assert.match(multi, /^\+changed late$/m);
 });
 
+test('归档和删除的会话不参与回放，也不出现在审计检索与导出中', async () => {
+  const entries = ['visible', 'archived', 'deleted'].map((session_id, i) => ({ ...unknownToolEntry, seq: i + 1, session_id }));
+  const handler = createUiHandler({
+    config: {}, audit: { listEntries: () => entries },
+    knownSessionIds: async () => ['visible', 'archived'], archivedSessionIds: ['archived'],
+  });
+  const plan = await call(handler, 'POST', '/apply-plan', JSON.stringify({ seq: 1 }));
+  assert.equal(plan.json().data.impact.sampled, 1);
+  assert.equal((await call(handler, 'POST', '/apply-plan', JSON.stringify({ seq: 2 }))).statusCode, 404);
+  assert.equal((await call(handler, 'GET', '/audit')).json().data.total, 1);
+  const exported = await call(handler, 'GET', '/audit/export');
+  assert.equal(JSON.parse(exported.body()).session_id, 'visible');
+});
+
 test('HTTP /apply-plan：按审计序号生成方案，保留原始配置且只读', async () => {
   const entries = [
     { seq: 1, ts: '2026-12-29T01:00:00.000Z', session_id: 's1', event: 'tool_call', decision: 'allow', tool: 'read' },

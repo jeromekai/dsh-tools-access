@@ -180,6 +180,24 @@ test('有界历史：超过 maxVersions 裁剪最旧版本，新版本号继续�
   }
 });
 
+test('历史写入失败时报告内存状态；下次写入成功后恢复', () => {
+  const { dir, file } = tempHistoryFile();
+  try {
+    fs.writeFileSync(path.dirname(file), '阻止创建同名目录', 'utf8');
+    const history = createPolicyHistory({ path: file, logger: { warn() {} } });
+    history.record(VERSION_A);
+    assert.equal(history.list().storage, 'memory');
+    assert.equal(history.list().writeFailed, true);
+    fs.unlinkSync(path.dirname(file));
+    history.record(VERSION_A);
+    assert.equal(history.list().storage, 'file');
+    assert.equal(history.list().writeFailed, false);
+    assert.deepEqual(createPolicyHistory({ path: file }).configFor('v1'), VERSION_A);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('内存模式与损坏文件：不写盘、按空历史继续', () => {
   const memory = createPolicyHistory({ path: ':memory:' });
   memory.record(VERSION_A);
@@ -276,6 +294,7 @@ test('HTTP 路由：版本列表与回滚方案（只读、校验 id、404/400/4
     assert.equal(rollback.statusCode, 200);
     const plan = rollback.json().data;
     assert.equal(plan.available, true);
+    assert.equal(plan.impact.sampled, 0);
     assert.equal(plan.targetId, 'v1');
     assert.equal(plan.noop, false);
     assert.ok(plan.applyYaml.includes('approvalMode: deny'));

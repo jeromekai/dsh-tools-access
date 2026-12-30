@@ -71,7 +71,7 @@ if (!pkg) {
 
   // files 字段必须包含运行必需项
   const files = Array.isArray(pkg.files) ? pkg.files : [];
-  for (const need of ['index.js', 'lib', 'cordis.patch.yml', 'icon.svg', 'README.md']) {
+  for (const need of ['index.js', 'client.js', 'lib', 'locale/*.json', 'cordis.patch.yml', 'icon.svg', 'README.md']) {
     if (!files.some((f) => f === need || f.startsWith(`${need}/`))) {
       blockers.push(`package.json 的 files 缺少 "${need}"：发布出去的包会跑不起来`);
     }
@@ -79,14 +79,21 @@ if (!pkg) {
   if (files.length > 0) ok.push(`files 字段声明了 ${files.length} 项`);
 
   // 版本号
-  if (!/^\d+\.\d+\.\d+/.test(String(pkg.version ?? ''))) {
+  if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\w-]+(?:\.[\w-]+)*)?(?:\+[\w-]+(?:\.[\w-]+)*)?$/.test(String(pkg.version ?? ''))) {
     blockers.push(`version "${pkg.version}" 不是合法的 semver`);
   } else ok.push(`version: ${pkg.version}`);
+  const lock = readJson(join(ROOT, 'package-lock.json'));
+  if (![lock, lock?.packages?.['']].every((entry) => entry?.name === name && entry?.version === pkg.version)) {
+    blockers.push('package-lock.json 顶层和根包的名称、版本必须与 package.json 一致');
+  } else ok.push('锁文件与发行包名称、版本一致');
+  if (pkg.exports?.['.'] !== './index.js' || pkg.exports?.['./client'] !== './client.js') {
+    blockers.push('服务端或客户端导出入口与发行文件不一致');
+  } else ok.push('服务端与客户端导出入口正确');
 }
 
 // ---------------------------------------------------------------- 2. 必填文件
 
-for (const f of ['index.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE']) {
+for (const f of ['index.js', 'client.js', 'locale/zh.json', 'locale/en.json', 'cordis.patch.yml', 'icon.svg', 'README.md', 'LICENSE']) {
   if (!existsSync(join(ROOT, f))) {
     if (f === 'LICENSE') warnings.push('缺少 LICENSE 文件（npm/市场可能要求）');
     else blockers.push(`缺少必需文件：${f}`);
@@ -110,8 +117,9 @@ if (!readme) {
 
 // ---------------------------------------------------------------- 4. profile 一致性（本地开发时）
 
-const PROFILE = 'D:\\DSHData\\.dsh\\profiles\\desktop\\package.json';
-const profile = readJson(PROFILE);
+const PROFILE = process.env.DSH_TOOLS_ACCESS_CHECK_PROFILE;
+const profile = PROFILE ? readJson(PROFILE) : null;
+if (PROFILE && !profile) blockers.push('无法解析 DSH_TOOLS_ACCESS_CHECK_PROFILE 指定的 package.json');
 if (profile && pkg) {
   const deps = profile.dependencies ?? {};
   const bundles = profile.dsh?.profile?.bundles ?? [];
@@ -163,7 +171,7 @@ if (HINT && (blockers.length > 0 || warnings.length > 0)) {
   console.log('   "name": "@yourname/dsh-tools-access",');
   console.log('   "private": false,');
   console.log('   "license": "MIT"');
-  console.log('2. 同步改 profile（D:\\DSHData\\.dsh\\profiles\\desktop\\package.json）：');
+  console.log('2. 如需检查本地 profile，请将 DSH_TOOLS_ACCESS_CHECK_PROFILE 指向其 package.json：');
   console.log('   dependencies 与 dsh.profile.bundles 里的包名必须与 package.json 一致');
   console.log('3. 补 LICENSE 文件（MIT 全文）');
   console.log('4. npm 发布前先本地验证：pnpm pack && 解压检查内容是否完整');
@@ -179,5 +187,5 @@ if (warnings.length > 0) {
   console.log(`结果：无阻塞，${warnings.length} 个警告`);
   process.exit(2);
 }
-console.log('结果：全部就绪，可以发布');
+console.log('结果：包元数据和必需文件检查通过，仍需完成测试与宿主验收');
 process.exit(0);

@@ -328,8 +328,8 @@ const MUTANTS = [
     file: 'lib/intent.js',
     runner: 'unit',
     why: '第四轮审查修复 10（性能）：边界查询退回线性扫描 → 长文本性能用例应失败',
-    find: '    const bounds = buildBoundaries(text);',
-    replace: '    const bounds = null;',
+    find: 'const modifiers = matchModifiers(text, occurrence.index, occurrence.length, bounds);',
+    replace: 'const modifiers = matchModifiers(text, occurrence.index, occurrence.length, null);',
   },
 
   {
@@ -394,7 +394,7 @@ const MUTANTS = [
     file: 'lib/ops.js',
     runner: 'unit',
     why: '第四轮修复 3：跟进轮直接沿用上一轮不解析本轮 → 否定/新增标签用例应失败',
-    find: '    const parsed = parseIntentDetailed(messages, { version: config.intentVersion });\n    if (parsed.failed) {\n      tags = previousIntentTags;\n      intentEngine = \'fail-closed\';',
+    find: '    const parsed = parseIntentDetailed(messages, { version: config.intentVersion, personalRules: config.personalRules });\n    if (parsed.failed) {\n      tags = previousIntentTags;\n      intentEngine = \'fail-closed\';',
     replace: '    const parsed = { failed: true };\n    if (parsed.failed) {\n      tags = previousIntentTags;\n      intentEngine = \'follow_up\';',
   },
   {

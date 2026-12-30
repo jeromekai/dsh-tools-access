@@ -1,7 +1,7 @@
 # 发布清单（GitHub Actions 自动发布）
 
 > 发布渠道：推送 `v*` tag → GitHub Actions 测试 → npm Trusted Publishing（GitHub Actions OIDC）自动发布。
-> 当前已发布：`@kaijerome/dsh-tools-access@0.2.1`（公开，npm `latest`，带 SLSA provenance）。
+> `1.0.0` 是稳定正式版，发布到 npm `latest`。实际发布版本以 npm `dist-tags` 为准；预发布走 `next`，稳定版走 `latest`。
 > `0.1.0`、`0.1.1`、`0.1.2`、`0.1.3` 是早期版本，`0.1.2` 是首次通过 Trusted Publishing 发布的版本；**不要重复推送已有版本的 tag**。
 > 从 OIDC 流程启用起，**不再在本地执行 `npm publish`，也不再使用 `NPM_TOKEN` secret**。
 
@@ -15,8 +15,8 @@
   2. 校验 `GITHUB_REF_NAME` 精确等于 `v` + `package.json` 的 `version`。
   3. 查询公共 npm registry 的 `包名/版本`：`404` 才继续；`200`（已存在）或其他状态码都失败。
   4. `npm ci`（依赖 `package-lock.json`，必须提交且与 `package.json` 同步）。
-  5. `npm test`；测试失败时后续步骤不会运行，因此不会发布。
-  6. 执行 `npm publish --access public`，由 npm CLI 自动读取 GitHub Actions OIDC 身份并换取短时、工作流绑定的发布凭据。本包是 scoped 包（`@kaijerome/...`），必须带 `--access public`。
+  5. `npm test`、`npm run test:e2e`、`npm run prepublish:check` 和 `npm pack --dry-run --ignore-scripts` 全部成功。测试使用内存账本和策略历史。元数据检查默认不访问本机 profile，可显式设置 `DSH_TOOLS_ACCESS_CHECK_PROFILE` 为测试 profile 的 `package.json` 路径。
+  6. 执行 `npm publish --access public --tag "$NPM_DIST_TAG"`，由 npm CLI 通过 GitHub Actions OIDC 发布。含预发布标识的版本使用 `next`，稳定版本使用 `latest`。
 - 工作流权限只有 `contents: read` 与 `id-token: write`；不引用 `secrets.NPM_TOKEN` / `NODE_AUTH_TOKEN`，仓库中不保存任何 npm 发布令牌。
 - Trusted Publishing 要求 npm CLI ≥ 11.5.1、Node ≥ 22.14.0，所以使用 Node 24。公开仓库发布公开包时自动生成 provenance，无需手动加 `--provenance`。
 - 本地执行 `npm publish` 已废弃；不要为本仓库重新创建长期发布令牌。
@@ -35,6 +35,13 @@
 5. 若配置过期或被删除，按 npm 官方文档在包 Settings 重新添加同一 GitHub Actions 连接，并在约 2 天内推一个新版本 tag 完成首次发布验证。
 
 ## 3. 每次发版步骤（本地 PowerShell，仓库根目录）
+
+在推送正式 `v1.0.0` 前，用独立 DSH 测试 profile 验收候选版并记录宿主版本和结果：
+
+- 新装及从旧版升级后，确认看板、工具限制、审批通过和取消、预算预留退还正常。
+- 两轮纠正后预览新增权限，手动应用并重载，确认第三轮匹配，否定表达不匹配，恢复原覆盖块后不再匹配。
+- 核对健康度与调用记录、冷启动和至少 5 次调用后的预测、归档过滤、桌面和窄屏布局。
+- 本地执行 `npm run test:mutate`，检查打包清单与回退路径。实机验收未完成时不要推稳定版 tag。
 
 ```powershell
 cd E:\OwnSpace\dsh-tools-access
@@ -84,10 +91,10 @@ git push origin $tag
 
 ```powershell
 npm view "@kaijerome/dsh-tools-access@$version" name version dist.tarball dist.shasum dist.integrity --json
-npm view '@kaijerome/dsh-tools-access' dist-tags.latest --json
+npm view '@kaijerome/dsh-tools-access' dist-tags --json
 ```
 
-期望版本与 tag 对应，`dist-tags.latest` 指向新版本；公共安装复查可另建空目录执行 `npm install '@kaijerome/dsh-tools-access@<version>'`。
+期望版本与 tag 对应，候选版只更新 `next` 且 `latest` 不变，稳定版更新 `latest`；公共安装复查可另建空目录执行 `npm install '@kaijerome/dsh-tools-access@<version>'`。
 
 也可用 GitHub CLI（若已安装并登录）：
 

@@ -14,6 +14,9 @@ jobs:
     name: Test and publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      DSH_TOOLS_ACCESS_HISTORY: ':memory:'
+      DSH_TOOLS_ACCESS_LEDGER: ':memory:'
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -46,6 +49,12 @@ jobs:
             echo "::error::tag ${TAG} 与 package.json version ${VERSION} 不一致，期望 v${VERSION}"
             exit 1
           fi
+          # 预发布版本不能覆盖普通安装使用的 latest。
+          if [[ "${VERSION%%+*}" == *-* ]]; then
+            echo "NPM_DIST_TAG=next" >> "$GITHUB_ENV"
+          else
+            echo "NPM_DIST_TAG=latest" >> "$GITHUB_ENV"
+          fi
 
           # 公共 registry 查询：200=已存在，404=尚未发布，其他状态=查询失败。
           # 只有明确得到 404 才继续；任何异常都停止发布。
@@ -72,5 +81,13 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run end-to-end tests
+        run: npm run test:e2e
+
+      - name: Check release and package contents
+        run: |
+          npm run prepublish:check
+          npm pack --dry-run --ignore-scripts
+
       - name: Publish to npm
-        run: npm publish --access public
+        run: npm publish --access public --tag "$NPM_DIST_TAG"

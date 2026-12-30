@@ -92,6 +92,27 @@ const status = statusSnapshot({
 - `scenarios` 为可选新增项；旧配置无需迁移。
 - 行为变化：以前会被静默回退的非法配置值（如 `approvalMode: "foo"`、负数预算）现在会在启动时抛出可操作错误，需要按提示修正。
 
+### 个人规则（1.0.0-rc.1）
+
+在看板中对两轮不同的泛化任务选择相同正确标签和摘要短语。比如两轮「星桥脉络」都被识别成简单问答，纠正为调研分析后，可预演并检查哪些工具会新增或撤销访问。仅提交一次、同轮重复调用、已识别具体意图、短语不符或冲突均不足以生成建议。建议只是基于摘要的模拟；另请用「调用预演」验证完整输入和常见否定表达。
+
+下面是插件 `config` 下的可选字段（不是完整覆盖块）：
+
+```yaml
+personalRules:
+  - phrase: 星桥脉络
+    tag: research
+```
+
+默认空数组。最多 32 条，短语 2–24 字，仅接受包含文字的字母、数字、空格、下划线和短横线组合，不区分大小写，禁止重复。标签限 `coding`、`research`、`document`、`image`、`plan`、`present`。仅在没有内置命中时补充标签；否定、未满足条件、不同标签冲突均不采纳。策略、审批、参数检查和预算照常执行。
+
+备份原覆盖块后再粘贴完整配置并重载 DSH。撤回已生效的规则需删除对应项或恢复备份并重载，不能只撤销浏览器反馈。
+
+### 诊断指标
+
+- 健康度从 100 分起，扣除四舍五入后的执行失败率 × 45、拦截率 × 30、相邻同名工具连续未成功每次 5 分（最多 20）、本轮额度达到 80% 扣 10 分或耗尽扣 20 分，最低 0 分。每次调用只计一个终态。无有效样本不评分。
+- 预测按本会话单次工具估算成本的均值与较高值（均值和 P90 取大者），分别用剩余 Token 除以成本向下取整，并取各层次数和 Token 上限中最小值。计入直接放行和已结算审批，排除未结算和已退还的审批。不假设未来续期、外部消耗或模型实报；估算不代表承诺可调用次数。
+
 ## 6. 未登记工具发现与登记辅助（Phase 11）
 
 - 未登记工具仍由 `unknownTools: deny` 保守拒绝；拒绝原因会带上工具名并提示 `registryOverrides` 与 `policy.allowTools` 两条登记路径。
@@ -160,12 +181,26 @@ enhancedBackend:
 - 维持暂缓，不实现绕过 `restrict` 的转发；唯一详细来源见 `docs/DETAIL.md` 的「已知限制」元工具网关条目，本文仅作交叉引用，不重复决策依据。
 ## 13. 周期预算、纠偏建议与审计检索（2026-12-24）
 
-- 配置 `dailyBudget` / `monthlyBudget`（`{ maxCalls, maxTokens, warnRatio }`）启用周期预算，按本地自然日 / 自然月滚动；未配置时返回 null，不影响既有判定。插件启动时用审计中当前周期 `tool_call` 且 `decision=allow` 的记录重建用量；审计不可用时降级为内存计数。
+- 配置 `dailyBudget` / `monthlyBudget`（`{ maxCalls, maxTokens, warnRatio }`）启用周期预算，按本地自然日 / 自然月滚动；未配置时返回 null，不影响既有判定。首次使用前从保留审计重建直接放行、审批后结算和意图分类的用量。审批按会话和调用 ID 配对，以预留时间归属周期；跨日取消不退新一天，跨月取消也不退新月份。审计关闭、已轮转或缺少结算记录时，内存统计可能不完整，SQLite 账本仍独立检查硬限。
+- 诊断优先读取拒绝调用的 `budget_limit`；日、月、会话树、租约到期只展示对应的处理建议。调整单轮额度仅涉及确认超限的维度，结论不包含续期与实时账本。生成纠偏和回滚方案时，`impact` 以相同历史意图比较两份策略，最多取最近 100 条可见调用，不可重现的条目单独统计。
+- 策略历史写入失败时，版本列表返回 `storage: 'memory', writeFailed: true`。检查历史文件所在目录的写入权限与剩余空间；再次成功写入后恢复文件模式。
 - `GET /api/tools-access/overview` 的 `data` 新增：`usage`（全量 `total / byTool / bySession / byDay` 聚合，仅统计 `tool_call` 且排除归档会话）、`periodBudget`（当前日 / 月周期的限额与已用量）、`remediation`（最近拒绝调用的纠偏建议）。
 - 新增只读接口：`GET /api/tools-access/audit`（`page` / `pageSize` / `event` / `decision` / `tool` / `sessionId` / `q` / `order`，分页返回，并附带当页 `remediation`）与 `GET /api/tools-access/audit/export`（同筛选条件，JSONL 附件）。均要求已认证、无副作用。
 - **纠偏建议 → 配置 diff（2026-12-29）**：新增只读接口 `POST /api/tools-access/apply-plan`，body `{ "seq": <审计序号> }`。按序号定位审计记录、复用 `buildRemediation` 与 `dryRun` 验证，输出：`changes`（改了哪些字段）、`diff`（带 3 行上下文的 unified diff）、`applyYaml`（可直接追加到 profile `cordis.patch.yml` 末尾的完整覆盖块 `- id: tools-access` + 完整 `config`）、`warnings`、`verification`；`available=false` 时带 `reason`；未知序号 404、非法序号 400。DSH 覆盖块 `config` 整体替换不深合并，因此覆盖块基于宿主传入的**原始配置** + 建议补丁生成，保留未涉及字段；接口仍只读（不写配置、不写审计、不调工具），应用由用户自行粘贴并重载 DSH。看板调用记录详情新增「生成配置 diff」「复制覆盖块」按钮。
 - 看板版本号改为从 `package.json` 读取，不再保留 `index.js` 里的硬编码。
 - **策略版本与回滚（2026-12-30）**：插件每次 `apply`（启动/重载）时调用 `createPolicyHistory().record(rawConfig)` 登记版本。稳定序列化（对象键排序）后取 SHA-256：哈希相同只刷新 `lastSeenAt`，不同则追加 `v{N}` 并记录相对上一版本的 `changes`；最多保留 30 个版本（超出裁剪最旧，版本号不复用）。存储于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖路径（`:memory:` 仅内存；`NODE_TEST_CONTEXT` 测试环境默认内存）。写历史失败只记录警告，不影响插件启动。只读接口：`GET /api/tools-access/policy-versions`（版本列表，新 → 旧，不含完整配置）与 `POST /api/tools-access/policy-versions/rollback-plan`（body `{ "id": "v2" }`，返回当前 → 目标的 `changes / diff / applyYaml / warnings`；未知版本 404 `VERSION_NOT_FOUND`、非法 id 400 `INVALID_VERSION_ID`）。看板新增「策略版本」页签；回滚只生成覆盖块，需用户粘贴到 profile `cordis.patch.yml` 并重载 DSH 才生效，重载后插件把该配置登记为新版本。
+
+### 13.1 运行监控和异常提醒
+
+- 「运行监控」观察当前进程的调用判定、审批、最终校验和结果。即使 `audit: false`，也会在内存中记录近期状态，不保存原始参数、消息或工具输出。会话释放或插件重载后不保留。没有调用 ID 的放行或审批无法可靠关联，不列入在途任务。
+- 每个会话最多跟踪 128 个在途调用和最近 48 个结束事件。5 分钟内同一会话同一工具连续 3 次失败或连续 3 次被拦截会提醒；新的成功结果会清除对应连续记录。用户拒绝或取消审批不算工具失败。
+- 等待审批或执行超过 2 分钟仍没收到结果，以及本轮续期已达 3 次且 5 分钟内有续期事件，也会提醒。等待时长仅代表宿主还没回报完成，不能据此断定任务卡死。告警不触发重试、增加预算或中断执行。
+
+### 13.2 场景预算模板
+
+在「策略版本 → 策略模板」选择 `simple_qa`（12 次 / 12000 Token）、`coding`（80 次 / 80000 Token）、`research`（100 次 / 120000 Token）或 `multi_agent`（40 次 / 60000 Token），预览指定场景的初始额度。`economy` 仅关闭自动续期，不重置用量，不修改现有硬限。
+
+模板不会直接改写工具权限或审批字段，但新增场景可能影响多意图优先级和默认场景的选择。应用前请检查回放与配置差异。运行时的续期、校准和会话树、日月硬限仍独立生效。
 
 ## 14. 轮预算续期（2026-12-24，解决长任务工具调用次数不够）
 
