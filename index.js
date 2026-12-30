@@ -52,6 +52,7 @@ import { diagnoseCompatDetailed } from './lib/compat.js';
 import { normalizeConfig, validateConfig, effectiveForIntent } from './lib/config.js';
 import { dryRun, statusSnapshot, predictLlmFallback } from './lib/ops.js';
 import { createUiHandler, UI_ROUTE_PREFIX } from './lib/ui-routes.js';
+import { createPolicyHistory, defaultHistoryPath } from './lib/policy-history.js';
 import { discoverUnknownTools } from './lib/discovery.js';
 import { consultEnhancedBackend } from './lib/backends.js';
 import { checkToolParameters } from './lib/paramguard.js';
@@ -148,6 +149,21 @@ export function apply(ctx, rawConfig = {}) {
   }
   for (const warning of validation.warnings) {
     try { logger.warn?.('[tools-access] 配置警告：' + warning); } catch { /* 忽略日志异常 */ }
+  }
+
+  // 策略版本历史：每次应用（启动 / 重载）登记当前配置快照；相同配置只刷新 lastSeenAt。
+  // 只写插件自己的数据目录，不写 profile 配置；回滚由看板生成覆盖块后由用户手动应用。
+  // 测试环境（NODE_TEST_CONTEXT）默认使用内存历史，避免污染真实数据目录。
+  let policyHistory = null;
+  try {
+    policyHistory = createPolicyHistory({
+      path: process.env.DSH_TOOLS_ACCESS_HISTORY
+        || (process.env.NODE_TEST_CONTEXT ? ':memory:' : defaultHistoryPath()),
+      logger,
+    });
+    policyHistory.record(rawConfig);
+  } catch (error) {
+    try { logger.warn?.('[tools-access] 策略版本历史初始化失败：' + (error?.message ?? String(error))); } catch { /* 忽略 */ }
   }
 
   function getService(serviceName) {
@@ -2127,6 +2143,8 @@ export function apply(ctx, rawConfig = {}) {
       if (!webServer || typeof webServer.register !== 'function') return;
       const handler = createUiHandler({
         config,
+        rawConfig,
+        policyHistory,
         registry,
         states,
         audit,

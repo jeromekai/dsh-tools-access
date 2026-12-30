@@ -14,6 +14,8 @@
 - 配置校验与运维（Phase 10）：启动时校验配置，非法字段抛出可操作错误；支持 `scenarios` 按意图标签覆盖预算/审批模式/策略；`lib/ops.js` 提供只读 `dryRun`（策略干跑）与 `statusSnapshot`（状态快照），运行时不增加 UI。详见 `docs/operations.md`。
 - 动态工具发现与增强后端（Phase 11，部分完成）：`lib/discovery.js` 按名称前缀生成 `registryOverrides` 建议与登记指引；未登记工具保持保守拒绝，失败原因包含具体工具名与 `registryOverrides`/`policy.allowTools` 路径；启动/工具变化时对未登记工具去重告警并写 `discovery` 审计事件。`lib/backends.js` 提供默认关闭的可选增强后端接口：`evaluate` 只能在本地放行后进一步 `deny`/`ask`，缺失或异常时回退本地策略。元工具网关暂缓（单一来源见「已知限制」）。
 - 审计：通过 `storageDomain` 持久化事件（意图、解析、放行/拒绝、逃生口、预算与错误），内存中保留最近记录并支持导出 JSONL。审计不记录工具参数原文。
+- 纠偏建议 → 配置 diff（`lib/apply-plan.js`）：对一条被拒记录复用 `buildRemediation` 生成建议，再输出结构化 `changes`、unified `diff` 与可直接粘贴的完整 `cordis.patch.yml` 覆盖块（`applyYaml`）。因为 DSH 覆盖块的 `config` 是整体替换而非深合并，覆盖块基于宿主传入的原始配置合并补丁，保留用户未涉及的字段并通过 `validateConfig` 校验；纯函数、只读，不写配置、不写审计。看板经 `POST /api/tools-access/apply-plan` 按审计序号按需获取。
+- 策略版本历史（`lib/policy-history.js`）：插件每次启动/重载（`apply`）时把宿主传入的原始配置登记为策略版本。稳定序列化后取 SHA-256 去重（同一配置仅刷新 `lastSeenAt`，不产生新版本）；配置变化才追加版本并记录相对上一版本的 `changes`；最多保留 30 个版本（超出裁剪最旧）。数据写在 `DSH_HOME/storages/tools_access_history/versions.json`（`DSH_TOOLS_ACCESS_HISTORY` 可覆盖路径，`:memory:` 仅内存；测试环境默认内存）。看板「策略版本」页签可查看版本时间线、对历史版本生成「当前 → 目标」diff 与完整回滚覆盖块（`POST /api/tools-access/policy-versions/rollback-plan`）；全程只读，回滚由用户粘贴覆盖块并重载 DSH 完成。
 
 ## 只读运维 API
 
@@ -94,3 +96,4 @@ const pred = predictLlmFallback(config, text);
 - 同类门禁检测仅按已知包名（或 `compat.packages`）检查同步配置，无法识别名单外插件；检测在启动时执行一次，变更后需重载本插件。
 - 元工具网关（Phase 11）暂缓（**单一来源**）：DSH 当前公开扩展点下被 `restrict` 隐藏的工具无法经 `ctx.tools.execute` 原管线转发，缺少稳定的隐藏但可调用元工具契约；强行转发会绕过门禁/审批，故未实现。**待上游原生 meta-tool 或公开 ToolBatch 契约**出现后再评估（Phase 12B 已文档化，非遗漏）。
 - 审计写入是异步尽力而为，进程异常退出可能丢失最近事件。
+- 策略版本历史只在插件 `apply` 时登记（启动/重载），不会感知对配置文件的尚未生效编辑；同配置重复重载只刷新 `lastSeenAt`，不新增版本。历史最多保留 30 个版本（按从旧到新裁剪），更早版本的回滚方案会返回 `VERSION_NOT_FOUND`。历史文件写入失败时仅记录警告并按内存历史继续，不阻塞插件启动。回滚不会自动应用，需要用户粘贴覆盖块并重载 DSH 后才生效。

@@ -51,7 +51,7 @@
 
 **归属边界**：DSH 自带的 `ctx.tools.register` 只把工具名和定义放入注册表，不携带动态 owner 元数据。看板根据内置工具名单、已知上下文/记忆插件与工具名称映射判断来源；`registryOverrides` 不能借 `dsh-tool-*` 前缀冒充内置工具。无法确认的归属一律保留为“尚未登记”，不会猜测。若第三方插件注册了不在已知映射中的工具，它会作为第三方扩展或尚未登记显示，而不是伪称已准确识别安装包。
 
-## 四个视图
+## 五个视图
 
 | 视图 | 回答的问题 | 主要交互 |
 |---|---|---|
@@ -59,6 +59,7 @@
 | **工具清单** | 有哪些工具、谁提供的、用来做什么、当前会话能不能用？ | 按名称、插件名、插件 id 或用途搜索；用图形块按使用情况与来源筛选；切换当前会话；在固定高度的图谱里按插件查看色块，点选后看完整信息 |
 | **调用预演** | 如果我对 AI 说这句话，它可能在做什么、哪些工具可以直接用或需要批准？ | 输入假想请求或点示例；左右卡片底边对齐；用图形块按结果筛选；结果按可以直接用 / 需要批准 / 未放行分成色块岛；`Ctrl / ⌘ + Enter` 提交 |
 | **调用记录** | 刚才 AI 尝试调用哪个工具的什么工具，结果怎样，为什么？ | 用分布条和图例按类别筛选；相同结果去重后以双列色块展示并标明重复次数；点选后右侧看来源卡、自然语言原因和脱敏技术信息；左右卡片底边对齐 |
+| **策略版本** | 最近生效过哪些策略配置、每次改了什么、如何回到旧版本？ | 查看版本时间线（创建时间、最近生效、相对上一版变更数与指纹）；选中版本后点「生成回滚覆盖块」，查看与当前生效配置的 diff、字段级变更和可复制的完整覆盖块；只生成建议，不写配置 |
 
 ![工具清单](assets/tools.png)
 
@@ -91,7 +92,7 @@
 - **先给结论，再给依据**：总览按“会话列表 → 当前会话 → 安全防护设置 → 工具来源与风险分布”下钻；调用记录按“发生了什么 → 来自哪里 → 为什么 → 技术字段”展开。
 - **来源与策略分开说**：一个工具可以是“DSH 内置”，但仍因高风险需要批准；工具清单因此分别展示“谁提供”“风险与成本”“什么情况下能用”。
 - **一处选择，多处联动**：在总览或工具清单选中的会话，会成为工具清单与调用预演中的当前上下文。
-- **只读是产品边界**：页面不提供“批准调用”“改写预算”等按钮，避免观察面板变成绕过配置的旁路。底部与各卡片明确提示策略修改应在插件配置中完成。
+- **只读是产品边界**：页面不提供“批准调用”“改写预算”等按钮，避免观察面板变成绕过配置的旁路。纠偏建议区可以生成配置 diff 与可复制的完整覆盖块，但只走浏览器剪贴板，服务端不写配置、不写审计；底部与各卡片明确提示策略修改应在插件配置中完成。
 - **保护隐私**：审计详情只展示白名单中的脱敏字段，不展示参数原文、提示词、凭据或消息内容。
 - **嵌入自适应**：布局按 DSH `main` 插槽的实际宽度排版（CSS 容器查询），不会被窗口宽度或右侧栏误导。≥961px 保持参考稿的双栏总览与四列指标；≤960px 收为单栏，焦点卡独占一行、防护基线与风险分布并排；≤800px 指标改为两列；≤760px 进一步改为单列，工具图谱改为上图下详情，手机 390px 下四个视图均无页面级横向溢出。
 - **固定视觉基线**：看板使用自带的深色青绿配色，不复用会随宿主明暗主题改变的 `--dsw-alias-*` 变量，因此实际嵌入 DSH 时与参考稿一致。保留宿主语言、键盘焦点与 `prefers-reduced-motion` 适配。
@@ -283,7 +284,11 @@
 ## 新增：用量预算、纠偏建议与全量审计（2026-12-24）
 
 - **总览「用量与周期预算」卡片**：展示全量 `tool_call` 的调用次数 / 放行数 / 拦截数 / 估算 token，按工具前 5 名，以及日 / 月周期预算的已用量和剩余量。未配置周期预算时仅提示未配置，不显示伪造数据。
-- **调用记录「误拒纠偏建议」**：对 `tool_call` 且 `decision=deny` 的事件，详情里展示 `remediation`（标题、解释、可复制的 YAML 补丁、`dryRun` 验证结论）；纯建议，不会自动改配置。
+- **调用记录「误拒纠偏建议」**：对 `tool_call` 且 `decision=deny` 的事件，详情里展示 `remediation`（标题、解释、`dryRun` 验证结论）；点「生成配置 diff」后展示结构化变更清单、unified diff，以及可直接粘贴的**完整** `cordis.patch.yml` 覆盖块（`- id: tools-access` + 完整 `config`），可一键复制。DSH 覆盖块的 `config` 是整体替换（不会深合并），所以覆盖块保留用户原有配置字段而不只是局部片段；纯建议，不会自动改配置或写任何文件。
+- **`POST /api/tools-access/apply-plan`**：body `{ "seq": 审计序号 }`（正整数）。服务端按序号从审计中定位记录并复用 `buildRemediation` 生成方案，返回 `{ ok: true, data: { available, seq, tool, code, title, pluginId, noop, changes, diff, applyYaml, validation, warnings, verification } }`。`available=false` 时带 `reason`（如参数级安全拦截没有可应用补丁）；未知序号 404 `AUDIT_NOT_FOUND`、非法序号 400 `INVALID_SEQ`、非 POST 405。只读接口：不写配置、不写审计、不调用工具。
+- **策略版本与回滚（2026-12-30）**：`lib/policy-history.js` 在插件每次 `apply`（启动/重载）时登记宿主传入的原始配置：稳定序列化 SHA-256 去重（相同配置只刷新 `lastSeenAt`）、配置变化才新增版本并记录相对上一版的 `changes`、最多保留 30 个版本（裁剪最旧）。历史存于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖（`:memory:` 仅内存）。看板新增第五个页签「策略版本」：
+  - **`GET /api/tools-access/policy-versions`**：返回 `{ ok: true, data: { available, schema, currentId, count, maxVersions, storage, versions } }`，`versions` 为新 → 旧元数据（`id / seq / hash / shortHash / createdAt / lastSeenAt / isCurrent / changeCount / changes`），**不含完整 `config`**；未注入历史时返回 `available: false` 与空列表。
+  - **`POST /api/tools-access/policy-versions/rollback-plan`**：body `{ "id": "v2" }`。返回 `{ available, targetId, currentId, noop, changes, diff, applyYaml, validation, warnings }`；`changes/diff` 是「当前生效配置 → 目标版本」，`applyYaml` 是目标版本的完整配置覆盖块。与当前配置一致时 `noop: true` 并提示无需回滚；未知版本 404 `VERSION_NOT_FOUND`、非法 id 400 `INVALID_VERSION_ID`、非 POST 405。只读：不写配置、不写历史、不调用工具；应用由用户复制覆盖块并粘贴到 profile 的 `cordis.patch.yml`，重载 DSH 时该配置会被登记为新版本。
 - **导出**：调用记录右上角「导出 JSONL」链接下载 `GET /api/tools-access/audit/export` 的附件。
 - **`GET /api/tools-access/audit`**：只读分页检索，参数 `page`（默认 1）、`pageSize`（默认 50，最大 200）、`event`、`decision`、`tool`、`sessionId`、`q`（工具 / 插件 / 会话 / 原因子串）、`order`（默认 `desc` 最新在前，`asc` 反之）。返回 `{ ok: true, data: { total, page, pageSize, pageCount, order, entries, remediation } }`。
 - **`GET /api/tools-access/audit/export`**：同一组筛选条件（不分页），返回 `application/x-ndjson` 附件（`Content-Disposition: attachment`）；`HEAD` 只返回头。

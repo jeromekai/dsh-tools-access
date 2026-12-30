@@ -163,7 +163,9 @@ enhancedBackend:
 - 配置 `dailyBudget` / `monthlyBudget`（`{ maxCalls, maxTokens, warnRatio }`）启用周期预算，按本地自然日 / 自然月滚动；未配置时返回 null，不影响既有判定。插件启动时用审计中当前周期 `tool_call` 且 `decision=allow` 的记录重建用量；审计不可用时降级为内存计数。
 - `GET /api/tools-access/overview` 的 `data` 新增：`usage`（全量 `total / byTool / bySession / byDay` 聚合，仅统计 `tool_call` 且排除归档会话）、`periodBudget`（当前日 / 月周期的限额与已用量）、`remediation`（最近拒绝调用的纠偏建议）。
 - 新增只读接口：`GET /api/tools-access/audit`（`page` / `pageSize` / `event` / `decision` / `tool` / `sessionId` / `q` / `order`，分页返回，并附带当页 `remediation`）与 `GET /api/tools-access/audit/export`（同筛选条件，JSONL 附件）。均要求已认证、无副作用。
+- **纠偏建议 → 配置 diff（2026-12-29）**：新增只读接口 `POST /api/tools-access/apply-plan`，body `{ "seq": <审计序号> }`。按序号定位审计记录、复用 `buildRemediation` 与 `dryRun` 验证，输出：`changes`（改了哪些字段）、`diff`（带 3 行上下文的 unified diff）、`applyYaml`（可直接追加到 profile `cordis.patch.yml` 末尾的完整覆盖块 `- id: tools-access` + 完整 `config`）、`warnings`、`verification`；`available=false` 时带 `reason`；未知序号 404、非法序号 400。DSH 覆盖块 `config` 整体替换不深合并，因此覆盖块基于宿主传入的**原始配置** + 建议补丁生成，保留未涉及字段；接口仍只读（不写配置、不写审计、不调工具），应用由用户自行粘贴并重载 DSH。看板调用记录详情新增「生成配置 diff」「复制覆盖块」按钮。
 - 看板版本号改为从 `package.json` 读取，不再保留 `index.js` 里的硬编码。
+- **策略版本与回滚（2026-12-30）**：插件每次 `apply`（启动/重载）时调用 `createPolicyHistory().record(rawConfig)` 登记版本。稳定序列化（对象键排序）后取 SHA-256：哈希相同只刷新 `lastSeenAt`，不同则追加 `v{N}` 并记录相对上一版本的 `changes`；最多保留 30 个版本（超出裁剪最旧，版本号不复用）。存储于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖路径（`:memory:` 仅内存；`NODE_TEST_CONTEXT` 测试环境默认内存）。写历史失败只记录警告，不影响插件启动。只读接口：`GET /api/tools-access/policy-versions`（版本列表，新 → 旧，不含完整配置）与 `POST /api/tools-access/policy-versions/rollback-plan`（body `{ "id": "v2" }`，返回当前 → 目标的 `changes / diff / applyYaml / warnings`；未知版本 404 `VERSION_NOT_FOUND`、非法 id 400 `INVALID_VERSION_ID`）。看板新增「策略版本」页签；回滚只生成覆盖块，需用户粘贴到 profile `cordis.patch.yml` 并重载 DSH 才生效，重载后插件把该配置登记为新版本。
 
 ## 14. 轮预算续期（2026-12-24，解决长任务工具调用次数不够）
 

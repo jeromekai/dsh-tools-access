@@ -32,11 +32,12 @@ DeepSeek Harness 插件。常用内置工具、上下文压缩和上下文记忆
 | **总览** | 用一句话看懂规则；查看工具总数、常用工具数、活跃会话、额度与最近调用。点选会话，右侧显示它在做什么、能用什么以及剩余额度 |
 | **工具清单** | 按“谁提供、用来做什么、什么情况下能用”解释每个工具；可搜索名称/插件/用途，也可按使用情况（可直接用、需批准、未放行）与来源（DSH 内置、上下文压缩、上下文记忆、第三方插件、尚未登记）筛选 |
 | **调用预演** | 输入假想请求，查看 AI 可能在做什么任务、可用 / 需批准 / 未放行的工具各有多少，以及每个工具为什么得到这个结果；不会真的调用工具 |
-| **调用记录** | 查 AI 每次尝试调用工具的记录：来自哪个插件、实际怎么处理、用大白话写的“为什么会这样处理”，以及命中的规则和脱敏技术字段 |
+| **调用记录** | 查 AI 每次尝试调用工具的记录：来自哪个插件、实际怎么处理、用大白话写的“为什么会这样处理”，以及命中的规则和脱敏技术字段；对拒绝调用可生成配置 diff 与完整覆盖块 |
+| **策略版本** | 查看每次启动/重载登记的策略版本时间线与相对上一版的变更；选中历史版本可生成回滚 diff 与完整覆盖块（复制后自行粘贴并重载 DSH） |
 
 调用记录和工具清单中的归属来自工具登记表与已知插件映射：内置工具归 DSH 对应工具插件，上下文工具归 Billion Context，记忆工具归 Engram，其余已知插件归第三方扩展。DSH 的注册接口没有动态 owner 元数据，因此无法确认归属的工具会明确显示为“尚未登记”，不会猜测插件名。调用记录里的来源标签与插件 id 会随审计事件一起保存，之后查看仍能知道调用来自哪里。
 
-界面每 20 秒自动同步，也可手动刷新或暂停自动同步。它**不提供修改策略、批准调用或执行工具**的入口：策略仍在插件配置中管理，预演只调用纯函数 `dryRun`，不会消耗预算或写审计。
+界面每 20 秒自动同步，也可手动刷新或暂停自动同步。它**不提供修改策略、批准调用或执行工具**的入口：策略仍在插件配置中管理，预演只调用纯函数 `dryRun`，不会消耗预算或写审计。看板可以生成纠偏/回滚的配置 diff 与完整覆盖块供你复制，但只走浏览器剪贴板，不会写入配置文件。
 
 接入与数据契约见 [docs/UI.md](docs/UI.md)。预览截图：[总览](docs/assets/overview.png) · [工具清单](docs/assets/tools.png) · [调用预演](docs/assets/simulate.png) · [调用记录](docs/assets/audit.png)。
 
@@ -148,12 +149,12 @@ pnpm add @kaijerome/dsh-tools-access@^0.5.2
 ## 测试
 
 ```powershell
-npm test          # 单测/集成：38 文件 / 306 项
-npm run test:e2e  # E2E 矩阵：213 项断言
-npm run test:mutate  # 变异测试：41 个变异体，验证断言非恒真
+npm test          # 单测/集成：42 文件 / 355 项
+npm run test:e2e  # E2E 矩阵：221 项断言
+npm run test:mutate  # 变异测试：45 个变异体，验证断言非恒真
 ```
 
-**为什么有变异测试**：断言可能写错，或覆盖的代码路径没被执行——那样它会永远绿。变异测试主动把代码改坏，看断言是否变红。当前 37/41 KILLED（4 个等价变异已论证）。
+**为什么有变异测试**：断言可能写错，或覆盖的代码路径没被执行——那样它会永远绿。变异测试主动把代码改坏，看断言是否变红。当前 40 个缺陷变异体全部 KILLED（4 个等价变异已论证、1 个 sabotage 断言探测通过）。
 
 ## 实机验证
 
@@ -191,6 +192,11 @@ MIT
 
 - **周期预算**：`dailyBudget` / `monthlyBudget` 按本地自然日 / 自然月累计调用次数与估算 token；未配置时不生效，插件重启后从审计里已放行的 `tool_call` 重建当前周期用量（审计不可用时降级为内存计数）。
 - **看板**：总览新增「用量与周期预算」卡片；调用记录详情对拒绝调用显示「误拒纠偏建议」（由 `lib/remediation.js` 生成，并用 `dryRun` 验证修改前后的决策）；调用记录右上角「导出 JSONL」可下载全部审计。
+- **纠偏建议 → 配置 diff**：纠偏建议区点「生成配置 diff」后，展示改了哪些字段、unified diff，以及一段可直接粘贴的**完整** `cordis.patch.yml` 覆盖块（`- id: tools-access` + 完整 `config`），可一键复制；由 `lib/apply-plan.js` 生成，按审计序号经 `POST /api/tools-access/apply-plan` 获取。DSH 覆盖块的 `config` 是整体替换而非深合并，因此输出的是「当前配置 + 建议补丁」的完整结果，且保留用户原有字段；看板只做复制，不写配置、不写审计。
+- **策略版本与回滚**：插件每次启动/重载时把宿主传入的原始配置登记为一个策略版本（稳定序列化哈希去重：相同配置只刷新 `lastSeenAt`；配置变化才产生新版本，并记录相对上一版的 `changes`；最多保留 30 个版本）。历史存于 `DSH_HOME/storages/tools_access_history/versions.json`，可用 `DSH_TOOLS_ACCESS_HISTORY` 覆盖（`:memory:` 仅内存）。看板新增「策略版本」页签：可查看版本时间线、选中历史版本生成「当前 → 目标」的 diff 与完整回滚覆盖块并复制。**回滚不会自动改配置**，仍需把覆盖块粘贴到 profile 的 `cordis.patch.yml` 并重载 DSH。
 - **全量审计接口**（只读、需已认证）：
   - `GET /api/tools-access/audit?page=1&pageSize=50&event=&decision=&tool=&sessionId=&q=&order=desc` —— 分页检索，`pageSize` 最大 200；返回 `total / page / pageSize / pageCount / order / entries / remediation`。
   - `GET /api/tools-access/audit/export?…` —— 按同一组筛选条件导出 `application/x-ndjson` 附件，不分页。
+  - `POST /api/tools-access/apply-plan`（body `{ "seq": 12 }`）—— 按审计序号生成配置 diff 与完整覆盖块（`available / changes / diff / applyYaml / warnings / verification`）；只读，不修改配置。
+  - `GET /api/tools-access/policy-versions` —— 策略版本列表（新 → 旧，元数据不含完整配置）。
+  - `POST /api/tools-access/policy-versions/rollback-plan`（body `{ "id": "v2" }`）—— 生成回滚到指定版本的 diff 与完整覆盖块；只读，不自动应用。

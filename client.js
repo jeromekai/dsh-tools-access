@@ -526,6 +526,27 @@ window.__ModuleLoader__.load({
 .ta-rule-plain{margin:0;color:var(--ta-text);font-size:12px;line-height:1.7}
 .ta-rule-code{display:block;margin-top:4px;color:var(--ta-muted);font-family:var(--ta-mono);font-size:9.5px;line-height:1.5;opacity:.82}
 .ta-codebox{margin:0;max-height:230px;overflow:auto;padding:9px 10px;border:1px solid var(--ta-border);border-radius:10px;background:color-mix(in srgb,var(--ta-bg) 38%,transparent);color:var(--ta-text);font-family:var(--ta-mono);font-size:10.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.ta-apply{margin-top:9px}
+.ta-apply-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px;margin-bottom:6px}
+.ta-apply-block{margin-top:8px}
+.ta-apply-block>small{display:block;margin-bottom:4px;color:var(--ta-muted);font-size:9.5px;font-weight:650;letter-spacing:.06em;line-height:1.5}
+.ta-apply-changes,.ta-apply-notes{margin:0 0 4px;padding:0 0 0 16px;color:var(--ta-text);font-size:10.5px;line-height:1.7;overflow-wrap:anywhere}
+.ta-apply-notes{color:var(--ta-amber)}
+.ta-apply-changes code{font-family:var(--ta-mono);font-size:10px;color:var(--ta-text)}
+.ta-apply-old{color:var(--ta-red)}
+.ta-apply-new{color:var(--ta-teal,#62efd2)}
+.ta-apply-diff{max-height:280px}
+.ta-apply-yaml{max-height:320px}
+.ta-apply-warn{color:var(--ta-amber)}
+.ta-version-list{display:flex;flex-direction:column;gap:8px}
+.ta-version-item{display:flex;align-items:flex-start;gap:11px;width:100%;padding:11px 12px;border:1px solid var(--ta-border);border-radius:13px;background:color-mix(in srgb,var(--ta-surface-2) 70%,transparent);color:var(--ta-text);text-align:left;cursor:pointer;font:inherit;transition:border-color .16s ease,background .16s ease}
+.ta-version-item:hover{border-color:var(--ta-border-strong);background:var(--ta-overlay)}
+.ta-version-item.is-active{border-color:var(--ta-accent);background:color-mix(in srgb,var(--ta-accent) 9%,transparent)}
+.ta-version-id{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:40px;padding:3px 7px;border-radius:8px;background:var(--ta-surface-2);color:var(--ta-text);font-family:var(--ta-mono);font-size:11px;font-weight:700}
+.ta-version-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ta-version-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--ta-text);font-size:12px;font-weight:650;line-height:1.5}
+.ta-version-now{display:inline-flex;align-items:center;padding:1px 7px;border:1px solid rgba(36,203,169,.35);border-radius:999px;background:rgba(36,203,169,.1);color:var(--ta-teal,#62efd2);font-size:9.5px;font-weight:700;line-height:1.6}
+.ta-version-meta{color:var(--ta-muted);font-family:var(--ta-mono);font-size:10px;line-height:1.6;overflow-wrap:anywhere}
 .ta-raw{margin-top:14px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--ta-border) 68%,transparent)}
 .ta-raw summary{color:var(--ta-muted);font-size:11px;font-weight:600;line-height:1.6;cursor:pointer}
 .ta-raw summary:hover{color:var(--ta-text)}
@@ -2531,12 +2552,42 @@ window.__ModuleLoader__.load({
       return String(value);
     }
 
+    async function copyTextToClipboard(text) {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      if (typeof document === 'undefined') throw new Error('clipboard unavailable');
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      document.body.removeChild(area);
+      if (!ok) throw new Error('copy failed');
+    }
+
+    function formatChangeValue(value) {
+      if (value === undefined) return '（未设置）';
+      if (value === null) return 'null';
+      if (typeof value === 'string') return value;
+      if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+      try { return JSON.stringify(value); } catch { return String(value); }
+    }
+
     function AuditView({ audit, remediation, loading, onRefresh, focusAuditKey, onFocusHandled, now, sessionTitles }) {
       const entries = Array.isArray(audit) ? audit : [];
       const fixes = Array.isArray(remediation) ? remediation : [];
       const [query, setQuery] = useState('');
       const [group, setGroup] = useState('all');
       const [selectedKey, setSelectedKey] = useState(focusAuditKey || '');
+      const [applyPlan, setApplyPlan] = useState(null);
+      const [applyLoading, setApplyLoading] = useState(false);
+      const [applyError, setApplyError] = useState('');
+      const [applyCopied, setApplyCopied] = useState(false);
 
       useEffect(() => {
         if (!focusAuditKey) return;
@@ -2601,6 +2652,48 @@ window.__ModuleLoader__.load({
       const selectedFix = selectedEntry
         ? fixes.find((item) => item && item.tool === selectedEntry.tool && item.seq === selectedEntry.seq) || null
         : null;
+      const selectedSeq = selectedEntry && selectedEntry.seq != null ? selectedEntry.seq : null;
+      const selectedFixSeq = selectedFix ? selectedFix.seq : null;
+      // 只展示属于当前选中记录的方案：切换记录后、重置 effect 之前也不会短暂显示上一条。
+      const activePlan = applyPlan && applyPlan.seq === selectedSeq ? applyPlan : null;
+
+      // 换选记录时清空上一条的 diff 方案，避免把 A 的建议复制到 B 上。
+      useEffect(() => {
+        setApplyPlan(null);
+        setApplyError('');
+        setApplyCopied(false);
+      }, [selectedSeq, selectedFixSeq]);
+
+      const requestApplyPlan = useCallback(async () => {
+        if (selectedSeq == null || applyLoading) return;
+        setApplyLoading(true);
+        setApplyError('');
+        setApplyCopied(false);
+        try {
+          const data = await apiRequest('/apply-plan', {
+            method: 'POST',
+            body: JSON.stringify({ seq: selectedSeq })
+          });
+          setApplyPlan(data && typeof data === 'object' ? data : null);
+        } catch (err) {
+          setApplyPlan(null);
+          setApplyError(err && err.message ? err.message : '生成配置 diff 失败');
+        } finally {
+          setApplyLoading(false);
+        }
+      }, [selectedSeq, applyLoading]);
+
+      const copyApplyYaml = useCallback(async () => {
+        const text = activePlan && activePlan.available !== false && activePlan.applyYaml ? activePlan.applyYaml : '';
+        if (!text) return;
+        try {
+          await copyTextToClipboard(text);
+          setApplyCopied(true);
+          window.setTimeout(() => setApplyCopied(false), 2000);
+        } catch (err) {
+          setApplyError('复制失败，请手动选中覆盖块后复制。');
+        }
+      }, [activePlan]);
 
       const metaEntries = selectedEntry
         ? Object.entries(selectedEntry).filter(([key, value]) => {
@@ -2773,14 +2866,70 @@ window.__ModuleLoader__.load({
                 ...reasonBlocks,
                 selectedFix
                   ? h('div', { className: 'ta-detail-block' },
-                      h('small', null, '误拒纠偏建议 · 仅建议，不会自动改配置'),
+                      h('small', null, '误拒纠偏建议 · 生成配置 diff，由你决定是否应用'),
                       h('p', { className: 'ta-detail-text' }, selectedFix.title || '可尝试的修复'),
                       selectedFix.explanation ? h('p', { className: 'ta-detail-text' }, selectedFix.explanation) : null,
-                      selectedFix.patchYaml ? h('pre', { className: 'ta-codebox' }, selectedFix.patchYaml) : null,
                       selectedFix.verification && selectedFix.verification.summary
                         ? h('p', { className: 'ta-detail-text' }, selectedFix.verification.summary)
                         : null,
-                      h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '请确认用途后自行把片段合并到插件配置；本看板不会修改任何策略。')
+                      selectedFix.patch
+                        ? h('div', { className: 'ta-apply' },
+                            h('div', { className: 'ta-apply-bar' },
+                              h('button', {
+                                type: 'button',
+                                className: 'ta-btn ta-btn-primary',
+                                disabled: applyLoading || selectedSeq == null,
+                                onClick: requestApplyPlan
+                              }, applyLoading ? '正在生成配置 diff…' : (activePlan ? '重新生成配置 diff' : '生成配置 diff'))
+                            ),
+                            applyError ? h('p', { className: 'ta-detail-text ta-apply-warn' }, applyError) : null,
+                            activePlan && activePlan.available === false
+                              ? h('p', { className: 'ta-detail-text ta-apply-warn' }, activePlan.reason || '这条记录没有可应用的配置建议。')
+                              : null,
+                            activePlan && activePlan.available !== false
+                              ? h(Fragment, null,
+                                  activePlan.warnings && activePlan.warnings.length
+                                    ? h('ul', { className: 'ta-apply-notes' }, ...activePlan.warnings.map((item, index) => h('li', { key: 'warn:' + index }, item)))
+                                    : null,
+                                  activePlan.changes && activePlan.changes.length
+                                    ? h('div', { className: 'ta-apply-block' },
+                                        h('small', null, '改了哪些字段'),
+                                        h('ul', { className: 'ta-apply-changes' }, ...activePlan.changes.map((change, index) => h('li', { key: (change && change.path ? change.path : 'change') + ':' + index },
+                                          h('code', null, change && change.path ? change.path : ''),
+                                          h('span', null, '：'),
+                                          h('span', { className: 'ta-apply-old' }, formatChangeValue(change ? change.before : undefined)),
+                                          h('span', null, ' → '),
+                                          h('span', { className: 'ta-apply-new' }, formatChangeValue(change ? change.after : undefined))
+                                        )))
+                                      )
+                                    : null,
+                                  activePlan.diff
+                                    ? h('div', { className: 'ta-apply-block' },
+                                        h('small', null, '配置 diff · 减号是当前配置，加号是应用建议后'),
+                                        h('pre', { className: 'ta-codebox ta-apply-diff' }, activePlan.diff)
+                                      )
+                                    : null,
+                                  activePlan.applyYaml
+                                    ? h('div', { className: 'ta-apply-block' },
+                                        h('div', { className: 'ta-apply-bar' },
+                                          h('small', { style: { margin: 0 } }, '完整配置覆盖块 · 可直接粘贴'),
+                                          h('button', {
+                                            type: 'button',
+                                            className: 'ta-btn',
+                                            onClick: copyApplyYaml
+                                          }, applyCopied ? '已复制' : '复制覆盖块')
+                                        ),
+                                        h('pre', { className: 'ta-codebox ta-apply-yaml' }, activePlan.applyYaml),
+                                        h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '把整段追加到 profile 的 cordis.patch.yml 末尾（或替换已有的 tools-access 覆盖块）后重载 DSH。覆盖块的 config 会整体替换，因此上面是完整配置而不是局部片段。本看板不会修改任何配置。')
+                                      )
+                                    : null
+                                )
+                              : null
+                          )
+                        : null,
+                      !selectedFix.patch
+                        ? h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '这类拒绝来自参数校验，请检查或改写要传入的参数；本看板不会修改任何策略。')
+                        : null
                     )
                   : null,
                 metaEntries.length
@@ -2805,6 +2954,194 @@ window.__ModuleLoader__.load({
                 h('span', null, '左侧的每条记录都能展开，查看调用了哪个插件的工具，以及允许、需批准或被拦截的原因。')
               )
         )
+      );
+    }
+
+    function VersionsView({ now }) {
+      const [listing, setListing] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState('');
+      const [selectedId, setSelectedId] = useState('');
+      const [plan, setPlan] = useState(null);
+      const [planLoading, setPlanLoading] = useState(false);
+      const [planError, setPlanError] = useState('');
+      const [copied, setCopied] = useState(false);
+
+      const load = useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+          const data = await apiRequest('/policy-versions');
+          setListing(data && typeof data === 'object' ? data : { available: false, versions: [] });
+        } catch (err) {
+          setError(err && err.message ? err.message : '读取策略版本失败');
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      useEffect(() => { load(); }, [load]);
+
+      const versions = listing && Array.isArray(listing.versions) ? listing.versions : [];
+      const selected = versions.find((item) => item.id === selectedId)
+        || versions.find((item) => item.isCurrent)
+        || versions[0]
+        || null;
+      const selectedVersionId = selected ? selected.id : null;
+      const displayedPlan = plan && plan.targetId === selectedVersionId ? plan : null;
+
+      // 换选版本时清空上一条的回滚方案。
+      useEffect(() => {
+        setPlan(null);
+        setPlanError('');
+        setCopied(false);
+      }, [selectedVersionId]);
+
+      const requestRollbackPlan = useCallback(async () => {
+        if (!selectedVersionId || planLoading) return;
+        setPlanLoading(true);
+        setPlanError('');
+        setCopied(false);
+        try {
+          const data = await apiRequest('/policy-versions/rollback-plan', {
+            method: 'POST',
+            body: JSON.stringify({ id: selectedVersionId })
+          });
+          setPlan(data && typeof data === 'object' ? data : null);
+        } catch (err) {
+          setPlan(null);
+          setPlanError(err && err.message ? err.message : '生成回滚方案失败');
+        } finally {
+          setPlanLoading(false);
+        }
+      }, [selectedVersionId, planLoading]);
+
+      const copyRollbackYaml = useCallback(async () => {
+        const text = displayedPlan && displayedPlan.available !== false && displayedPlan.applyYaml ? displayedPlan.applyYaml : '';
+        if (!text) return;
+        try {
+          await copyTextToClipboard(text);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+          setPlanError('复制失败，请手动选中覆盖块后复制。');
+        }
+      }, [displayedPlan]);
+
+      const renderChanges = (changes, title) => h('div', { className: 'ta-apply-block' },
+        h('small', null, title),
+        h('ul', { className: 'ta-apply-changes' }, ...(Array.isArray(changes) ? changes : []).map((change, index) => h('li', { key: (change && change.path ? change.path : 'change') + ':' + index },
+          h('code', null, change && change.path ? change.path : ''),
+          h('span', null, '：'),
+          h('span', { className: 'ta-apply-old' }, formatChangeValue(change ? change.before : undefined)),
+          h('span', null, ' → '),
+          h('span', { className: 'ta-apply-new' }, formatChangeValue(change ? change.after : undefined))
+        )))
+      );
+
+      return h('div', { className: 'ta-versions' },
+        h('section', { className: 'ta-card' },
+          h('div', { className: 'ta-card-head' },
+            h('div', null,
+              h('p', { className: 'ta-overline' }, 'Policy history'),
+              h('h2', { className: 'ta-card-title' }, '策略版本历史'),
+              h('p', { className: 'ta-card-desc' }, '每次插件启动或重载都会登记当前生效配置的完整快照：相同配置只刷新“最近生效”，配置变化才产生新版本（最多保留 ' + ((listing && listing.maxVersions) || 30) + ' 个）。')
+            ),
+            h('button', {
+              type: 'button',
+              className: 'ta-btn',
+              onClick: load,
+              disabled: loading
+            }, h(Icon, { name: 'refresh', size: 14, className: loading ? 'ta-spin' : '' }), loading ? '读取中…' : '刷新版本')
+          ),
+          error ? h('p', { className: 'ta-detail-text ta-apply-warn', role: 'alert' }, error) : null,
+          listing && listing.available === false
+            ? h('p', { className: 'ta-detail-text ta-apply-warn' }, listing.reason || '策略版本历史暂不可用。')
+            : null,
+          loading && !versions.length
+            ? h('div', { className: 'ta-loading' }, h('span', { className: 'ta-spinner' }), h('span', null, '正在读取策略版本…'))
+            : !versions.length
+              ? h('div', { className: 'ta-empty ta-empty-compact' },
+                  h('span', { className: 'ta-empty-icon' }, h(Icon, { name: 'clock', size: 18 })),
+                  h('strong', null, '还没有策略版本'),
+                  h('span', null, '插件启动或重载后会在这里登记当前生效配置。')
+                )
+              : h('div', { className: 'ta-version-list' },
+                  ...versions.map((item) => h('button', {
+                    key: item.id,
+                    type: 'button',
+                    className: 'ta-version-item' + (selected && selected.id === item.id ? ' is-active' : ''),
+                    'aria-pressed': selected && selected.id === item.id ? 'true' : 'false',
+                    onClick: () => setSelectedId(item.id)
+                  },
+                    h('span', { className: 'ta-version-id' }, item.id),
+                    h('span', { className: 'ta-version-info' },
+                      h('span', { className: 'ta-version-title' },
+                        (item.changeCount > 0 ? '相对上一版 ' + item.changeCount + ' 处变更' : '初始版本 / 与上一版无结构差异'),
+                        item.isCurrent ? h('span', { className: 'ta-version-now' }, '当前生效') : null
+                      ),
+                      h('span', { className: 'ta-version-meta' }, '创建 ' + formatDateTime(item.createdAt) + ' · 最近生效 ' + formatDateTime(item.lastSeenAt) + ' · 指纹 ' + item.shortHash)
+                    )
+                  ))
+                )
+        ),
+        versions.length
+          ? h('section', { className: 'ta-card', style: { marginTop: '12px' } },
+              selected
+                ? h(Fragment, null,
+                    h('div', { className: 'ta-card-head' },
+                      h('div', null,
+                        h('p', { className: 'ta-overline' }, 'Version detail'),
+                        h('h2', { className: 'ta-card-title' }, selected.id + (selected.isCurrent ? ' · 当前生效配置' : ' · 历史版本')),
+                        h('p', { className: 'ta-card-desc' }, '创建于 ' + formatDateTime(selected.createdAt) + ' · 最近生效 ' + formatDateTime(selected.lastSeenAt) + ' · 指纹 ' + selected.shortHash)
+                      ),
+                      h('button', {
+                        type: 'button',
+                        className: 'ta-btn ta-btn-primary',
+                        disabled: planLoading || !selected.id,
+                        onClick: requestRollbackPlan
+                      }, planLoading ? '正在生成回滚方案…' : (displayedPlan ? '重新生成回滚覆盖块' : '生成回滚覆盖块'))
+                    ),
+                    selected.changeCount > 0 && Array.isArray(selected.changes) && selected.changes.length
+                      ? renderChanges(selected.changes, '这个版本相对上一版本改了什么')
+                      : null,
+                    selected.isCurrent
+                      ? h('p', { className: 'ta-detail-text ta-quiet', style: { marginTop: '8px' } }, '它描述的就是当前生效配置；在这里生成覆盖块会提示「无需回滚」。')
+                      : h('p', { className: 'ta-detail-text ta-quiet', style: { marginTop: '8px' } }, '回滚不会自动改配置：只会生成下方可直接粘贴的完整覆盖块，由你粘贴到 profile 的 cordis.patch.yml 并重载 DSH。'),
+                    planError ? h('p', { className: 'ta-detail-text ta-apply-warn', role: 'alert' }, planError) : null,
+                    displayedPlan && displayedPlan.available === false
+                      ? h('p', { className: 'ta-detail-text ta-apply-warn' }, displayedPlan.reason || '这条版本没有可用的回滚方案。')
+                      : null,
+                    displayedPlan && displayedPlan.available !== false
+                      ? h('div', { className: 'ta-apply' },
+                          displayedPlan.warnings && displayedPlan.warnings.length
+                            ? h('ul', { className: 'ta-apply-notes' }, ...displayedPlan.warnings.map((item, index) => h('li', { key: 'warn:' + index }, item)))
+                            : null,
+                          displayedPlan.changes && displayedPlan.changes.length
+                            ? renderChanges(displayedPlan.changes, '回滚会改哪些字段 · 从当前生效配置改到 ' + selected.id)
+                            : null,
+                          displayedPlan.diff
+                            ? h('div', { className: 'ta-apply-block' },
+                                h('small', null, '配置 diff · 减号是当前配置，加号是回滚后的目标配置'),
+                                h('pre', { className: 'ta-codebox ta-apply-diff' }, displayedPlan.diff)
+                              )
+                            : null,
+                          displayedPlan.applyYaml
+                            ? h('div', { className: 'ta-apply-block' },
+                                h('div', { className: 'ta-apply-bar' },
+                                  h('small', { style: { margin: 0 } }, '回滚到 ' + selected.id + ' 的完整配置覆盖块'),
+                                  h('button', { type: 'button', className: 'ta-btn', onClick: copyRollbackYaml }, copied ? '已复制' : '复制覆盖块')
+                                ),
+                                h('pre', { className: 'ta-codebox ta-apply-yaml' }, displayedPlan.applyYaml),
+                                h('p', { className: 'ta-detail-text', style: { color: 'var(--ta-muted)' } }, '把整段追加到 profile 的 cordis.patch.yml 末尾（或替换已有的 tools-access 覆盖块）后重载 DSH。重载时插件会把这份配置登记为一个新版本；本看板不会写入任何配置。')
+                              )
+                            : null
+                        )
+                      : null
+                  )
+                : null
+            )
+          : null
       );
     }
 
@@ -2858,7 +3195,8 @@ window.__ModuleLoader__.load({
       { id: 'overview', label: '总览', icon: 'shield' },
       { id: 'tools', label: '工具清单', icon: 'grid' },
       { id: 'simulate', label: '调用预演', icon: 'play' },
-      { id: 'audit', label: '调用记录', icon: 'fileText' }
+      { id: 'audit', label: '调用记录', icon: 'fileText' },
+      { id: 'versions', label: '策略版本', icon: 'clock' }
     ];
 
     function AccessConsoleBody({ sessionTitles }) {
@@ -3119,17 +3457,19 @@ window.__ModuleLoader__.load({
                   })
                 : tab === 'simulate'
                   ? h(SimulationView, { key: 'simulate', session: selectedSession, sessionTitles: titles })
-                  : h(AuditView, {
-                      key: 'audit',
-                      audit,
-                      remediation: snapshot.remediation,
-                      loading: refreshing,
-                      onRefresh: handleRefresh,
-                      focusAuditKey,
-                      onFocusHandled: handleFocusHandled,
-                      now,
-                      sessionTitles: titles
-                    })
+                  : tab === 'audit'
+                    ? h(AuditView, {
+                        key: 'audit',
+                        audit,
+                        remediation: snapshot.remediation,
+                        loading: refreshing,
+                        onRefresh: handleRefresh,
+                        focusAuditKey,
+                        onFocusHandled: handleFocusHandled,
+                        now,
+                        sessionTitles: titles
+                      })
+                    : h(VersionsView, { key: 'versions', now })
           ),
 
           h('footer', { className: 'ta-footer' },
